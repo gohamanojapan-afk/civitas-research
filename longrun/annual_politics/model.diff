@@ -1,0 +1,102 @@
+--- unified_policy/civitas_unified_policy.py	2026-12-31 20:25:11.545668011 +0900
++++ annual_politics/civitas_annual_politics.py	2026-12-31 20:34:56.633779522 +0900
+@@ -318,7 +318,43 @@
+  assert min(da)>=-1e-8 and min(db)>=-1e-8
+  se=max(abs(da.sum()+a.sum()+withdraw.sum()+(a0-ra).sum()-a0.sum()),abs(db.sum()+b.sum()+(b0-rb).sum()-b0.sum()))
+  return win,reason,da,db[:n],db[n],time,first,pauses,saw_retreat,iv,se,(a0-ra).sum(),a[main].sum(),b[defmain].sum(),withdraw.sum()
+-def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,negotiation=True,independence_threshold=.5):
++def annual_politics(owner,P,base,extra,hierarchy,year,submission_ratio,independence_threshold,negotiation=True):
++    """One pass over the starting sovereigns; all negotiations before all independence checks."""
++    roots=sorted({hierarchy.root(s) for s in owner})
++    realign=[]; independ=[]
++    if negotiation:
++        for root in roots:
++            realign.extend(negotiate_after_defeat(owner,P,base,extra,hierarchy,root,year,0,submission_ratio))
++    for root in roots:
++        independ.extend(independence_after_defeat(owner,P,hierarchy,root,year,0,independence_threshold))
++    for event in realign+independ:
++        event['phase']='annual_prewar'
++        event['sphere_root']=event.pop('defeated_state')
++        event['battle_order']=None
++    return realign,independ
++
++class SphereStability:
++    """Track membership by ultimate sovereign per tile, not internal hierarchy or population."""
++    def __init__(self,owner,hierarchy,window=50):
++        if not 1<=window<=300: raise ValueError('invalid stability window')
++        self.window=window
++        self.signature=self.snapshot(owner,hierarchy)
++        self.last_change=0
++    @staticmethod
++    def snapshot(owner,hierarchy):
++        return tuple(hierarchy.root(s) for s in owner)
++    def observe(self,owner,hierarchy,year):
++        current=self.snapshot(owner,hierarchy)
++        if current!=self.signature:
++            self.signature=current
++            self.last_change=year
++    def stable_years(self,year):
++        return year-self.last_change
++    def done(self,year):
++        return self.stable_years(year)>=self.window
++
++def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,negotiation=True,independence_threshold=.5,stable_window=50):
++ if not 1<=years<=300:raise ValueError("years must be 1..300")
+  food_share[:]=0.;transactions.clear()
+  P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+  if governance:
+@@ -328,13 +364,19 @@
+   if initial is not None: P,K=(np.array(v,dtype=float,copy=True) for v in initial)
+  start_population=P.sum()
+  hierarchy=Hierarchy(initial_parent); diplomacy=[]; independent_count=0; realignment_count=0
++ stability=SphereStability(owner,hierarchy,stable_window)
+  def record(y,wars,aw,dw,d,g,pe,ke,me,se,iv):
+-  counts=np.bincount(owner,minlength=n);rows.append(dict(year=y,independences=independent_count,realignments=realignment_count,population=P.sum(),states=len(set(owner)),spheres=len(set(hierarchy.root(s) for s in owner)),max_territory=counts.max(),largest_state=counts.argmax()+1,state69_tiles=counts[68],wars=wars,attacker_wins=aw,defender_wins=dw,deaths=d,cumulative_deaths=cum,natural_increase=g,population_balance_error=pe,capacity_balance_error=ke,migration_balance_error=me,soldier_balance_error=se,square_law_relative_error=iv))
++  counts=np.bincount(owner,minlength=n);rows.append(dict(year=y,stable_years=stability.stable_years(y),last_sphere_change_year=stability.last_change,stop_reason=("stable" if stability.done(y) else "year_limit" if y==years else ""),independences=independent_count,realignments=realignment_count,population=P.sum(),states=len(set(owner)),spheres=len(set(hierarchy.root(s) for s in owner)),max_territory=counts.max(),largest_state=counts.argmax()+1,state69_tiles=counts[68],wars=wars,attacker_wins=aw,defender_wins=dw,deaths=d,cumulative_deaths=cum,natural_increase=g,population_balance_error=pe,capacity_balance_error=ke,migration_balance_error=me,soldier_balance_error=se,square_law_relative_error=iv))
+   for j in range(n):tiles.append(dict(year=y,tile=j+1,owner=owner[j]+1,root=hierarchy.root(owner[j])+1,overlord=hierarchy.parent.get(owner[j],-1)+1,population=P[j],capacity=K[j]))
+  record(0,0,0,0,0.,0.,0.,0.,0.,0.,0.)
+  for y in range(1,years+1):
+   prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
+   independent_count=0;realignment_count=0
++  if independence:
++   realign_events,independent_events=annual_politics(owner,P,base,extra,hierarchy,y,submission_ratio,independence_threshold,negotiation)
++   realignment_count=len(realign_events);independent_count=len(independent_events)
++   diplomacy.extend(realign_events+independent_events)
++   stability.observe(owner,hierarchy,y)
+   while True:
+    eligible=set(owner)-used
+    if not eligible:break
+@@ -350,6 +392,7 @@
+     target_root=hierarchy.root(b)
+     # A submission and a war use the same annual action right.
+     if hierarchy.submit(target_root,a):
++     stability.observe(owner,hierarchy,y)
+      diplomacy.append(dict(year=y,action="submission",overlord=a+1,target=b+1,target_root=target_root+1,border_tile=j+1,ratio=strength_ratio(Ae,Be),attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,capital_distance_tiles=ad[cap]))
+      continue
+    assert 1<strength_ratio(Ae,Be)<submission_ratio
+@@ -369,15 +412,7 @@
+      assert max(abs(event[v]) for v in ('food_error','industry_error','food_K_error'))<1e-9
+     else:owner[j]=a
+     hierarchy.prune(owner)
+-   if independence:
+-    loser=b if win==1 else a
+-    if negotiation:
+-     realign_events=negotiate_after_defeat(owner,P,base,extra,hierarchy,loser,y,wars,submission_ratio)
+-     realignment_count+=len(realign_events)
+-     diplomacy.extend(realign_events)
+-    independent_events=independence_after_defeat(owner,P,hierarchy,loser,y,wars,independence_threshold)
+-    independent_count+=len(independent_events)
+-    diplomacy.extend(independent_events)
++   stability.observe(owner,hierarchy,y)
+    assert min(P)>=-1e-8 and min(base)>=-1e-8 and min(extra)>=-1e-8 and min(P-base-extra)>=-1e-8
+    battles.append(dict(year=y,order=wars,attacker=a+1,defender=b+1,target=j+1,capital_distance_tiles=ad[cap],capital=cap+1,capital_arrival_day=4*ad[cap],capital_force=am[cap],main_origin=cap+1 if new else anchor+1,attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,ratio=strength_ratio(Ae,Be),attack_states=len(set(owner0[am>0])),defense_states=len(set(owner0[bm>0])|{b}),winner='attacker' if win==1 else 'defender',reason=reason,end_day=t,first_contact=first,pauses=pauses,retreating_reinforcements=ret,attack_deaths=da.sum(),defense_deaths=db.sum()+de,acquired_tiles=event["acquired"],governance_migrants=event["migrants"],attack_withdrawn=withdraw,unarrived_attack=unarr,attack_main_survivors=mainleft,defense_main_survivors=defleft))
+   assert wars<=len(used)
+@@ -388,6 +423,8 @@
+   P,K=sol.y[:n,-1],sol.y[n:2*n,-1];g,me=sol.y[-2:,-1];cum+=dead;cumg+=g
+   pe=P.sum()-prev.sum()+dead-g;ke=max(abs(K-prevK-expected_dK-c*(P-before_growth)))
+   assert abs(pe)<1e-7 and ke<1e-8 and abs(me)<1e-8 and se<1e-8 and iv<1e-9 and min(P)>=0 and (governance or min(K)>=0)
++  stability.observe(owner,hierarchy,y)
+   record(y,wars,aw,dw,dead,g,pe,ke,me,se,iv)
++  if stability.done(y):break
+  print('cumulative residual',new,P.sum()-start_population+cum-cumg,'skips',skips,flush=True)
+  return pd.DataFrame(rows),pd.DataFrame(tiles),pd.DataFrame(battles),pd.DataFrame(diplomacy)

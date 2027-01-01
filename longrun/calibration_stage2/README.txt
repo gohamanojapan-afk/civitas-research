@@ -1,0 +1,6 @@
+Civitas distance calibration stage 2/3. Offline fit on 156 deduplicated conditions from stage 1. The baseline simulation is unchanged.
+Weights: w(d)=clip((d0-d)/(d0-d1),0,1)^p; use Aeff > Beff to select battles. Extra defense at distance 0. Arrival-time combat outcomes unchanged.
+Grid: d1 0,0.25,0.5,0.75,1; d0 2..20 (step 0.25); p 0.01..10 (step .01), 10.1..50 (step .1); 511000 candidates. Among candidates within 1 percentage point of 70% maximize winning conditions captured, then minimize distance from target 70%, then mean squared deviation from old curve at integer distances 0..91, then p. Tie-break chosen to preserve previous shape. Chosen d1=0,d0=20,p=3.81 is at search boundary (not proof of global optimum); a simpler alternative d1=0,d0=4,p=.5 is reported.
+The combined 70.2% includes avoided (counterfactual) battles. Actual historical battles alone: 37.2% selected win rate, 16/43. The dataset is selected under prior unweighted decision policy, so prospective performance requires independent validation.
+No new diplomacy threshold fitted; no model modifications. Stage 3 must test using fresh scenarios and count rejected candidates as appropriate.
+Reproduce from extracted root: OPENBLAS_NUM_THREADS=1 python calibration_stage2/fit_distance.py

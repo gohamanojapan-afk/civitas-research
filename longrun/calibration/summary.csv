@@ -1,0 +1,16 @@
+threshold,event_type,winner,count
+0.4,actual,attacker,15
+0.4,actual,defender,72
+0.4,avoided,attacker,44
+0.45,actual,attacker,11
+0.45,actual,defender,44
+0.45,avoided,attacker,42
+0.45,avoided,defender,1
+0.5,actual,attacker,11
+0.5,actual,defender,44
+0.5,avoided,attacker,42
+0.5,avoided,defender,1
+unique,actual,attacker,16
+unique,actual,defender,89
+unique,avoided,attacker,50
+unique,avoided,defender,1

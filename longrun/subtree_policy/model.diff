@@ -1,0 +1,38 @@
+--- distance_policy/civitas_distance_policy.py	2026-12-31 20:04:24.880266479 +0900
++++ subtree_policy/civitas_subtree_policy.py	2026-12-31 20:15:40.200233304 +0900
+@@ -178,12 +178,13 @@
+ def select_target(owner,a,base,extra,hierarchy,submission_ratio=SUBMISSION_RATIO,asked=None):
+     """Exhaust eligible diplomacy first, then nearest eligible battle.
+     Weakness = distance-adjusted combined defending strength.
+-    Preserve reachable direct-border restriction and existing routes.
++    Use reachable borders of the attacker and all descendants; existing routes unchanged.
+     """
+     asked=set() if asked is None else asked
+     ra=hierarchy.root(a)
+     sphere=np.array([hierarchy.root(s)==ra for s in owner])
+-    reachable=np.isfinite(bfs(a,sphere)) & (owner==a)
++    subtree=np.array([hierarchy.under(s,a) for s in owner])
++    reachable=np.isfinite(bfs(a,sphere)) & subtree
+     if base[a]<=1e-12:return None
+     candidates=np.flatnonzero(adj[reachable].any(axis=0)&~sphere)
+     diplomacy=[];war=[]
+@@ -222,7 +223,7 @@
+     amask=faction_mask(owner,virtual,a);bmask=faction_mask(owner,virtual,b)
+     assert not np.any(amask&bmask)
+     # Same border and connected-capital requirement as select_target.
+-    reachable=np.isfinite(bfs(a,amask)) & (owner==a)
++    reachable=np.isfinite(bfs(a,amask)) & amask
+     targets=np.flatnonzero(adj[reachable].any(axis=0)&bmask)
+     for j in sorted(targets,key=lambda j:(base[j]+extra[j],j)):
+         route=routes(owner,a,owner[j],j,base,virtual)
+@@ -344,8 +345,8 @@
+   while True:
+    eligible=set(owner)-used
+    if not eligible:break
+-   a=min(eligible,key=lambda s:(base[owner==s].sum(),s));used.add(a);amask=owner==a;targets=np.flatnonzero(adj[amask].any(axis=0)&~amask)
+-   if not len(targets):continue
++   a=min(eligible,key=lambda s:(base[owner==s].sum(),s));used.add(a);amask=owner==a
++   # select_target owns the subtree-border eligibility check; never short-circuit on direct borders.
+    cap=a if governance else min(np.flatnonzero(amask),key=lambda q:(-P[q],q))
+    choice=select_target(owner,a,base,extra,hierarchy,submission_ratio,asked)
+    if choice is None:continue

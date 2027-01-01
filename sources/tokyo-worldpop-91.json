@@ -1,0 +1,561 @@
+{
+  "experiment": "WP2020-TOKYO-91",
+  "dataset": "WorldPop 2020 Japan population counts, 30 arc-seconds (DOI 10.5258/SOTON/WP00670)",
+  "source": "https://hub.worldpop.org/geodata/summary?id=31939",
+  "raster_sha256": "f1f44f76472849c6296f70840bfd334464c1672c9c8c5cc74b860300d29a8b45",
+  "center_lon_lat": [
+    139.7671,
+    35.6812
+  ],
+  "projection": "local WGS84 Lambert azimuthal equal area",
+  "center_spacing_km": 8,
+  "method": "8x8 equally spaced subpixel centers, equal share of pixel population, allocated to nearest hex center; NoData excluded; north up",
+  "tiles": [
+    {
+      "id": 1,
+      "q": -5,
+      "r": 0,
+      "population": 327142.692
+    },
+    {
+      "id": 2,
+      "q": -5,
+      "r": 1,
+      "population": 332871.927
+    },
+    {
+      "id": 3,
+      "q": -5,
+      "r": 2,
+      "population": 447778.18
+    },
+    {
+      "id": 4,
+      "q": -5,
+      "r": 3,
+      "population": 472616.644
+    },
+    {
+      "id": 5,
+      "q": -5,
+      "r": 4,
+      "population": 395180.027
+    },
+    {
+      "id": 6,
+      "q": -5,
+      "r": 5,
+      "population": 406430.241
+    },
+    {
+      "id": 7,
+      "q": -4,
+      "r": -1,
+      "population": 296575.864
+    },
+    {
+      "id": 8,
+      "q": -4,
+      "r": 0,
+      "population": 463440.732
+    },
+    {
+      "id": 9,
+      "q": -4,
+      "r": 1,
+      "population": 327870.128
+    },
+    {
+      "id": 10,
+      "q": -4,
+      "r": 2,
+      "population": 424074.424
+    },
+    {
+      "id": 11,
+      "q": -4,
+      "r": 3,
+      "population": 383653.214
+    },
+    {
+      "id": 12,
+      "q": -4,
+      "r": 4,
+      "population": 646813.081
+    },
+    {
+      "id": 13,
+      "q": -4,
+      "r": 5,
+      "population": 278594.547
+    },
+    {
+      "id": 14,
+      "q": -3,
+      "r": -2,
+      "population": 246517.677
+    },
+    {
+      "id": 15,
+      "q": -3,
+      "r": -1,
+      "population": 503579.1
+    },
+    {
+      "id": 16,
+      "q": -3,
+      "r": 0,
+      "population": 553930.522
+    },
+    {
+      "id": 17,
+      "q": -3,
+      "r": 1,
+      "population": 523555.063
+    },
+    {
+      "id": 18,
+      "q": -3,
+      "r": 2,
+      "population": 594249.709
+    },
+    {
+      "id": 19,
+      "q": -3,
+      "r": 3,
+      "population": 633482.291
+    },
+    {
+      "id": 20,
+      "q": -3,
+      "r": 4,
+      "population": 204524.707
+    },
+    {
+      "id": 21,
+      "q": -3,
+      "r": 5,
+      "population": 0.0
+    },
+    {
+      "id": 22,
+      "q": -2,
+      "r": -3,
+      "population": 197522.047
+    },
+    {
+      "id": 23,
+      "q": -2,
+      "r": -2,
+      "population": 293376.935
+    },
+    {
+      "id": 24,
+      "q": -2,
+      "r": -1,
+      "population": 650406.377
+    },
+    {
+      "id": 25,
+      "q": -2,
+      "r": 0,
+      "population": 826217.327
+    },
+    {
+      "id": 26,
+      "q": -2,
+      "r": 1,
+      "population": 820972.263
+    },
+    {
+      "id": 27,
+      "q": -2,
+      "r": 2,
+      "population": 764579.684
+    },
+    {
+      "id": 28,
+      "q": -2,
+      "r": 3,
+      "population": 394982.47
+    },
+    {
+      "id": 29,
+      "q": -2,
+      "r": 4,
+      "population": 0.0
+    },
+    {
+      "id": 30,
+      "q": -2,
+      "r": 5,
+      "population": 8826.701
+    },
+    {
+      "id": 31,
+      "q": -1,
+      "r": -4,
+      "population": 161194.226
+    },
+    {
+      "id": 32,
+      "q": -1,
+      "r": -3,
+      "population": 265462.148
+    },
+    {
+      "id": 33,
+      "q": -1,
+      "r": -2,
+      "population": 407813.976
+    },
+    {
+      "id": 34,
+      "q": -1,
+      "r": -1,
+      "population": 984496.039
+    },
+    {
+      "id": 35,
+      "q": -1,
+      "r": 0,
+      "population": 1011366.901
+    },
+    {
+      "id": 36,
+      "q": -1,
+      "r": 1,
+      "population": 927437.422
+    },
+    {
+      "id": 37,
+      "q": -1,
+      "r": 2,
+      "population": 365061.422
+    },
+    {
+      "id": 38,
+      "q": -1,
+      "r": 3,
+      "population": 20780.018
+    },
+    {
+      "id": 39,
+      "q": -1,
+      "r": 4,
+      "population": 205.055
+    },
+    {
+      "id": 40,
+      "q": -1,
+      "r": 5,
+      "population": 97387.41
+    },
+    {
+      "id": 41,
+      "q": 0,
+      "r": -5,
+      "population": 205776.373
+    },
+    {
+      "id": 42,
+      "q": 0,
+      "r": -4,
+      "population": 337079.061
+    },
+    {
+      "id": 43,
+      "q": 0,
+      "r": -3,
+      "population": 491998.895
+    },
+    {
+      "id": 44,
+      "q": 0,
+      "r": -2,
+      "population": 639889.479
+    },
+    {
+      "id": 45,
+      "q": 0,
+      "r": -1,
+      "population": 1179268.917
+    },
+    {
+      "id": 46,
+      "q": 0,
+      "r": 0,
+      "population": 702025.16
+    },
+    {
+      "id": 47,
+      "q": 0,
+      "r": 1,
+      "population": 130318.645
+    },
+    {
+      "id": 48,
+      "q": 0,
+      "r": 2,
+      "population": 0.0
+    },
+    {
+      "id": 49,
+      "q": 0,
+      "r": 3,
+      "population": 0.0
+    },
+    {
+      "id": 50,
+      "q": 0,
+      "r": 4,
+      "population": 43579.212
+    },
+    {
+      "id": 51,
+      "q": 0,
+      "r": 5,
+      "population": 39851.231
+    },
+    {
+      "id": 52,
+      "q": 1,
+      "r": -5,
+      "population": 206496.369
+    },
+    {
+      "id": 53,
+      "q": 1,
+      "r": -4,
+      "population": 257671.094
+    },
+    {
+      "id": 54,
+      "q": 1,
+      "r": -3,
+      "population": 355654.891
+    },
+    {
+      "id": 55,
+      "q": 1,
+      "r": -2,
+      "population": 647707.344
+    },
+    {
+      "id": 56,
+      "q": 1,
+      "r": -1,
+      "population": 967606.814
+    },
+    {
+      "id": 57,
+      "q": 1,
+      "r": 0,
+      "population": 884496.832
+    },
+    {
+      "id": 58,
+      "q": 1,
+      "r": 1,
+      "population": 147545.775
+    },
+    {
+      "id": 59,
+      "q": 1,
+      "r": 2,
+      "population": 0.0
+    },
+    {
+      "id": 60,
+      "q": 1,
+      "r": 3,
+      "population": 25834.601
+    },
+    {
+      "id": 61,
+      "q": 1,
+      "r": 4,
+      "population": 34975.056
+    },
+    {
+      "id": 62,
+      "q": 2,
+      "r": -5,
+      "population": 190576.39
+    },
+    {
+      "id": 63,
+      "q": 2,
+      "r": -4,
+      "population": 234315.024
+    },
+    {
+      "id": 64,
+      "q": 2,
+      "r": -3,
+      "population": 379157.938
+    },
+    {
+      "id": 65,
+      "q": 2,
+      "r": -2,
+      "population": 395723.499
+    },
+    {
+      "id": 66,
+      "q": 2,
+      "r": -1,
+      "population": 583142.756
+    },
+    {
+      "id": 67,
+      "q": 2,
+      "r": 0,
+      "population": 443329.213
+    },
+    {
+      "id": 68,
+      "q": 2,
+      "r": 1,
+      "population": 2232.937
+    },
+    {
+      "id": 69,
+      "q": 2,
+      "r": 2,
+      "population": 9824.195
+    },
+    {
+      "id": 70,
+      "q": 2,
+      "r": 3,
+      "population": 113700.363
+    },
+    {
+      "id": 71,
+      "q": 3,
+      "r": -5,
+      "population": 117606.75
+    },
+    {
+      "id": 72,
+      "q": 3,
+      "r": -4,
+      "population": 120655.193
+    },
+    {
+      "id": 73,
+      "q": 3,
+      "r": -3,
+      "population": 238779.084
+    },
+    {
+      "id": 74,
+      "q": 3,
+      "r": -2,
+      "population": 474076.593
+    },
+    {
+      "id": 75,
+      "q": 3,
+      "r": -1,
+      "population": 345567.083
+    },
+    {
+      "id": 76,
+      "q": 3,
+      "r": 0,
+      "population": 444357.5
+    },
+    {
+      "id": 77,
+      "q": 3,
+      "r": 1,
+      "population": 298016.658
+    },
+    {
+      "id": 78,
+      "q": 3,
+      "r": 2,
+      "population": 204967.772
+    },
+    {
+      "id": 79,
+      "q": 4,
+      "r": -5,
+      "population": 35873.933
+    },
+    {
+      "id": 80,
+      "q": 4,
+      "r": -4,
+      "population": 108142.295
+    },
+    {
+      "id": 81,
+      "q": 4,
+      "r": -3,
+      "population": 290124.778
+    },
+    {
+      "id": 82,
+      "q": 4,
+      "r": -2,
+      "population": 145993.487
+    },
+    {
+      "id": 83,
+      "q": 4,
+      "r": -1,
+      "population": 224225.238
+    },
+    {
+      "id": 84,
+      "q": 4,
+      "r": 0,
+      "population": 258844.548
+    },
+    {
+      "id": 85,
+      "q": 4,
+      "r": 1,
+      "population": 210093.926
+    },
+    {
+      "id": 86,
+      "q": 5,
+      "r": -5,
+      "population": 54944.171
+    },
+    {
+      "id": 87,
+      "q": 5,
+      "r": -4,
+      "population": 73834.586
+    },
+    {
+      "id": 88,
+      "q": 5,
+      "r": -3,
+      "population": 110462.492
+    },
+    {
+      "id": 89,
+      "q": 5,
+      "r": -2,
+      "population": 67111.05
+    },
+    {
+      "id": 90,
+      "q": 5,
+      "r": -1,
+      "population": 112181.919
+    },
+    {
+      "id": 91,
+      "q": 5,
+      "r": 0,
+      "population": 100074.376
+    }
+  ]
+}

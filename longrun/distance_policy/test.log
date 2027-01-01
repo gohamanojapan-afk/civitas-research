@@ -1,0 +1,7 @@
+chain threshold crossing 1.25 1.3749999999999998
+nearest-tie fixture 35 44 24 selected 44
+diplomacy precedence and repeat guard OK
+cumulative residual True 0.0 skips 0
+actual chain [{'target': 46, 'ratio': 13.708050186877074}, {'target': 56, 'ratio': 9.321474127076408}]
+cumulative residual True -8.981260180007666e-12 skips 0
+5y 17 wars {'submission': 27} max residuals {'population_balance_error': 1.2178702490928117e-11, 'capacity_balance_error': 8.434530851531008e-12, 'migration_balance_error': 1.457368215128127e-14, 'soldier_balance_error': 5.684341886080802e-14, 'square_law_relative_error': 1.7118988341886136e-16} cumulative -8.981260180007666e-12

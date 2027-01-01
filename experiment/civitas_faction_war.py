@@ -1,0 +1,375 @@
+import numpy as np,pandas as pd
+from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
+from collections import deque
+from pathlib import Path
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.collections import PolyCollection
+from matplotlib.colors import hsv_to_rgb
+out=Path('experiment'); inp=Path('inputs')
+p=pd.read_csv(inp/'civitas_91_population_parameters.csv').sort_values('tile_id');xy=p[['local_q','local_r']].values;n=len(p)
+delta=xy[:,None]-xy[None,:];dist=np.max(np.abs(np.concatenate([delta,delta.sum(axis=2)[...,None]],axis=2)),axis=2);adj=dist==1;W=adj/adj.sum(axis=1)[:,None];neighbors=[np.flatnonzero(v) for v in adj]
+z=pd.read_csv(inp/'civitas_seed_outward_only_results.csv');z=z[(z.model=='outward_only')&(z.time==1000)].sort_values('tile_id')
+P0=z.population.to_numpy();K0=z.capacity.to_numpy();c=p.c.to_numpy();k=.025
+# Stage 1: immutable resource origins; owner is the fixed capital index.
+F_origin=p.F_normalized.to_numpy()
+I_origin=.2+.75*(p.I_normalized.to_numpy()-.2)
+R_origin=-np.log1p(-I_origin)
+transfer_share=.5
+food_share=np.zeros(n)
+transactions=[]
+def allocation(owner):
+    assert np.all(owner[owner]==owner)
+    assert 0<=transfer_share<=1
+    capital=(owner==np.arange(n))
+    portion=np.where(capital,0.,transfer_share)
+    fp=np.where(capital,0.,food_share)
+    F=F_origin*(1-fp)+np.bincount(owner,weights=fp*F_origin,minlength=n)
+    R=R_origin*(1-portion)+np.bincount(owner,weights=portion*R_origin,minlength=n)
+    I=-np.expm1(-R)
+    return F,R,I,1.49*I/(I+.5)
+
+def capture(owner,P,K,base,extra,a,j,migrate=True):
+    """Post-battle transaction; no new casualties or annual recruitment."""
+    old=owner.copy(); b=old[j]
+    assert a!=b and old[a]==a
+    F,R,I,c=allocation(old)
+    acquired=np.flatnonzero(old==b) if j==b else np.array([j])
+    owner[acquired]=a
+    # Return previous origin allocation first, then attach the acquired origin
+    # to the new fixed capital. Old capital's incoming food is not its own.
+    available_K=K[acquired]+100*(F_origin[acquired]-F[acquired])
+    # c depends only on the new industrial allocation, independent of food.
+    _,_,_,new_c=allocation(owner)
+    available_margin=available_K-new_c[acquired]*P[acquired]
+    new_share=np.minimum(transfer_share,np.maximum(0.,available_margin/(100*F_origin[acquired])))
+    food_share[acquired]=new_share
+    Fn,Rn,In,cn=allocation(owner)
+    dK=100*(Fn-F)
+    K+=dK
+    after_food=K[acquired].copy()
+    after_margin=after_food-cn[acquired]*P[acquired]
+    assert np.all(after_margin[available_margin>=0.]>=-1e-8)
+    assert np.all(new_share>=0) and np.all(new_share<=transfer_share)
+    k_before_migration=K.copy()
+    # Net K can be negative (food deficit); do not clip away that deficit.
+    # Move predicted excess from newly acquired direct territories only,
+    # without replenishing already depleted mobilization pools.
+    q=np.maximum((K-cn*P)/(1-cn),0.)
+    surplus=np.maximum(P-q,0.)
+    available=max(q[a]-P[a],0.)
+    migrants=0.; km=np.zeros(n)
+    if migrate:
+        for j0 in acquired:
+            m=min(surplus[j0],available)
+            if m<=0: continue
+            ratio=m/P[j0]
+            for pool in (base,extra):
+                v=pool[j0]*ratio;pool[j0]-=v;pool[a]+=v
+            P[j0]-=m;P[a]+=m
+            km[j0]-=cn[j0]*m;km[a]+=cn[a]*m
+            migrants+=m;available-=m
+        K+=km
+    assert np.allclose(K[acquired]-cn[acquired]*P[acquired],after_margin,rtol=1e-10,atol=1e-8)
+    for ii,tile in enumerate(acquired):
+        transactions.append(dict(attacker=a+1,defender=b+1,tile=tile+1,K_before_collection=available_K[ii],margin_before_collection=available_margin[ii],margin_after_collection=after_margin[ii],food_share=new_share[ii],K_after_collection=after_food[ii],K_after_migration=K[tile],world_min_K_after_collection=k_before_migration.min(),world_min_K_after_migration=K.min()))
+    return cn,dict(acquired=len(acquired), migrants=migrants,food_error=float(Fn.sum()-F_origin.sum()),industry_error=float(Rn.sum()-R_origin.sum()),food_K_error=float(dK.sum()),capacity_delta=dK+km)
+
+def bfs(start,allowed):
+ d=np.full(n,np.inf);d[start]=0;q=deque([start])
+ while q:
+  v=q.popleft()
+  for u in neighbors[v]:
+   if allowed[u] and np.isinf(d[u]):d[u]=d[v]+1;q.append(u)
+ return d
+class Hierarchy:
+    """Direct overlords, zero-based fixed capital IDs; no depth limit."""
+    def __init__(self, parent=None):
+        self.parent = dict(parent or {})
+        for state in self.parent:
+            self.root(state)
+
+    def root(self, state):
+        seen=set()
+        while state in self.parent:
+            if state in seen: raise ValueError("cyclic hierarchy")
+            seen.add(state)
+            state=self.parent[state]
+        return state
+
+    def under(self, state, ancestor):
+        while True:
+            if state==ancestor: return True
+            if state not in self.parent: return False
+            state=self.parent[state]
+
+    def submit(self, subject_root, overlord):
+        if self.root(subject_root)!=subject_root or self.root(overlord)==subject_root:
+            return False
+        self.parent[subject_root]=overlord
+        return True
+
+    def prune(self, owner):
+        alive=set(owner)
+        self.parent={v:w for v,w in self.parent.items() if v in alive and w in alive}
+
+def independence_after_defeat(owner,P,hierarchy,loser,year,battle_order):
+    """Only the surviving defeated country's descendants may secede.
+    Share is measured against its entire remaining ultimate diplomatic sphere.
+    Population-based nominal strength; no new mobilization or casualty.
+    """
+    if loser not in set(owner): return []
+    root=hierarchy.root(loser)
+    strength=.1*P
+    events=[]
+    while True:
+        sphere=np.array([hierarchy.root(s)==root for s in owner])
+        total=float(strength[sphere].sum())
+        if total<=0: break
+        candidates=[]
+        for subject in sorted(hierarchy.parent):
+            if subject==loser or not hierarchy.under(subject,loser):continue
+            faction=np.array([hierarchy.under(s,subject) for s in owner])
+            assert np.all(~faction|sphere)
+            force=float(strength[faction].sum())
+            share=force/total
+            if share>.5 and not np.isclose(share,.5,rtol=1e-12,atol=1e-12):
+                candidates.append((share,subject,force,faction))
+        if not candidates: break
+        share,subject,force,faction=max(candidates,key=lambda x:(x[0],-x[1]))
+        old_parent=hierarchy.parent.pop(subject)
+        assert all(hierarchy.root(s)==subject for s in set(owner[faction]))
+        assert all(hierarchy.root(s)==root for s in set(owner[sphere&~faction]))
+        events.append(dict(year=year,battle_order=battle_order,action="independence",
+                           defeated_state=loser+1,overlord=old_parent+1,
+                           target=subject+1,former_root=root+1,share=share,
+                           faction_force=force,sphere_force=total,
+                           faction_states=len(set(owner[faction])),
+                           faction_tiles=int(faction.sum())))
+    return events
+
+def routes(owner,a,b,j,base,hierarchy):
+    ra,rb=hierarchy.root(a),hierarchy.root(b)
+    if ra==rb: return None
+    asphere=np.array([hierarchy.root(s)==ra for s in owner])
+    bsphere=np.array([hierarchy.root(s)==rb for s in owner])
+    amask=np.array([hierarchy.under(s,a) for s in owner])
+    # All same-sphere tiles may be traversed, but only the attack subtree supplies troops.
+    ad=bfs(j,asphere);ad[~amask]=np.inf
+    bd=bfs(j,bsphere);bd[~bsphere]=np.inf
+    eligible=np.flatnonzero(np.isfinite(ad)&(base>1e-12))
+    if not len(eligible) or not np.isfinite(ad[a]) or base[a]<=1e-12: return None
+    anchor=min(eligible,key=lambda q:(ad[q],q))
+    return ad,bd,anchor
+
+def select_target(owner,a,base,extra,hierarchy,distance_priority=True):
+    """Retain either existing target policy, exclude friendly spheres in both."""
+    ra=hierarchy.root(a)
+    sphere=np.array([hierarchy.root(s)==ra for s in owner])
+    amask=owner==a
+    reachable=np.isfinite(bfs(a,sphere)) & amask
+    if base[a]<=1e-12:return None
+    candidates=np.flatnonzero(adj[reachable].any(axis=0)&~sphere)
+    if not len(candidates):return None
+    if not distance_priority:
+        candidates=[min(candidates,key=lambda j:(base[j]+extra[j],j))]
+    best=None
+    for j in candidates:
+        b=owner[j]
+        route=routes(owner,a,b,j,base,hierarchy)
+        if route is None:continue
+        ad,bd,anchor=route
+        am=np.where(np.isfinite(ad),base,0.)
+        bm=np.where(np.isfinite(bd),base,0.)
+        A=am.sum(); B=bm.sum()+extra[j]
+        assert not np.any((am>0)&(bm>0))
+        if A<=B or A<=0:continue
+        key=(ad[a],B,int(j))
+        if best is None or key<best[0]:
+            best=(key,(j,b,ad,bd,anchor,am,bm,A,B))
+    return None if best is None else best[1]
+
+def faction_mask(owner,hierarchy,state):
+    return np.array([hierarchy.under(s,state) for s in owner])
+
+def faction_submission(owner,base,extra,hierarchy,a,b,submission_ratio):
+    """Existing external submission rule on two virtually independent subtrees."""
+    if a==b or a not in hierarchy.parent or b not in hierarchy.parent:
+        return None
+    if hierarchy.root(a)!=hierarchy.root(b):return None
+    if hierarchy.under(a,b) or hierarchy.under(b,a):return None
+    virtual=Hierarchy(hierarchy.parent)
+    del virtual.parent[a];del virtual.parent[b]
+    amask=faction_mask(owner,virtual,a);bmask=faction_mask(owner,virtual,b)
+    assert not np.any(amask&bmask)
+    # Same border and connected-capital requirement as select_target.
+    reachable=np.isfinite(bfs(a,amask)) & (owner==a)
+    targets=np.flatnonzero(adj[reachable].any(axis=0)&bmask)
+    for j in sorted(targets,key=lambda j:(base[j]+extra[j],j)):
+        route=routes(owner,a,owner[j],j,base,virtual)
+        if route is None:continue
+        ad,bd,_=route
+        A=float(base[np.isfinite(ad)].sum())
+        B=float(base[np.isfinite(bd)].sum()+extra[j])
+        if A>0 and A>B and A>=submission_ratio*B:
+            return A,B,int(j)
+    return None
+
+def negotiate_after_defeat(owner,P,base,extra,hierarchy,loser,year,battle_order,submission_ratio):
+    """Only descendants of the surviving loser negotiate. One reparent per state
+    per defeat bounds the phase; recalculate after every accepted request.
+    No thresholds based on share here: diplomacy exhausts before secession.
+    """
+    if loser not in set(owner):return []
+    events=[];moved=set()
+    while True:
+        subjects=[s for s in hierarchy.parent if s!=loser and hierarchy.under(s,loser)]
+        masks={s:faction_mask(owner,hierarchy,s) for s in subjects}
+        strengths={s:float(.1*P[masks[s]].sum()) for s in subjects}
+        accepted=False
+        for a in sorted(subjects,key=lambda s:(-strengths[s],s)):
+            for b in sorted(subjects,key=lambda s:(strengths[s],s)):
+                if b in moved or strengths[a]<=strengths[b]:continue
+                terms=faction_submission(owner,base,extra,hierarchy,a,b,submission_ratio)
+                if terms is None:continue
+                A,B,j=terms
+                old=hierarchy.parent[b];root=hierarchy.root(a)
+                hierarchy.parent[b]=a
+                moved.add(b)
+                assert hierarchy.root(b)==root and hierarchy.under(b,a)
+                assert all(hierarchy.root(s)==root for s in subjects)
+                faction=faction_mask(owner,hierarchy,a)
+                sphere=np.array([hierarchy.root(s)==root for s in owner])
+                share=float(P[faction].sum()/P[sphere].sum())
+                events.append(dict(year=year,battle_order=battle_order,action="realignment",
+                     defeated_state=loser+1,overlord=a+1,target=b+1,former_overlord=old+1,
+                     former_root=root+1,ratio=A/B if B>0 else np.inf,
+                     attack_force=A,defense_force=B,border_tile=j+1,share=share))
+                accepted=True;break
+            if accepted:break
+        if not accepted:break
+    return events
+
+def fight(am,bm,extra,j,ad,bd,anchor,capital,new):
+ a0=am.copy();b0=np.r_[bm,extra];a=np.zeros(n);b=np.zeros(n+1)
+ ad=4*ad;bd=np.r_[4*bd,0.];first=ad[anchor]
+ main=(np.arange(n)==capital) if new else ((ad==first)&(a0>0))
+ defmain=np.zeros(n+1,dtype=bool);defmain[j]=True;defmain[n]=True
+ ra=np.zeros(n);rb=np.zeros(n+1);withdraw=np.zeros(n)
+ events=sorted(set(ad[a0>0])|set(bd[b0>0]));time=0.;iv=0.;win=None;reason='';pauses=0;saw_retreat=0
+ def add(t):
+  ma=(ad==t);mb=(bd==t);a[ma]+=a0[ma];b[mb]+=b0[mb];ra[ma]=a0[ma];rb[mb]=b0[mb]
+ for day in events:
+  if day<=first:add(day)
+ time=float(first);startA=a.sum();startB=b.sum()
+ while win is None:
+  A=a.sum();B=b.sum()
+  if b[defmain].sum()<=1e-10:win=1;reason='defense_main_eliminated';break
+  if ra[main].sum()>0 and a[main].sum()<=a0[main].sum()*2/3+1e-9:win=-1;reason='attack_main_retreat';break
+  if A<=1e-12:
+   # No attacker at battlefield; wait for future contingent, if any.
+   future=[v for v in events if v>time+1e-10 and np.any((ad==v)&(a0>0))]
+   if not new or not future:win=-1;reason='no_attack_force';break
+   nextA=min(future)
+   for v in events:
+    if time+1e-10<v<=nextA:add(v)
+   time=nextA;pauses+=1;continue
+  if B<=1e-12:win=1;reason='defense_main_eliminated';break
+  active=(a>1e-12);floor_ratio=np.max((a0[active]*2/3)/a[active]);floor=min(A,max(0.,A*floor_ratio))
+  s=A+B;d=A-B;end=np.log(s/abs(d))/(2*k) if abs(d)>1e-14*s else np.inf
+  def strength(t):return (s*np.exp(-k*t)+d*np.exp(k*t))/2,(s*np.exp(-k*t)-d*np.exp(k*t))/2
+  Aend=np.sqrt(max(0.,d*s)) if d>0 else 0.;tr=np.inf
+  if floor>Aend+1e-10:
+   hi=end if np.isfinite(end) else 1.
+   if not np.isfinite(end):
+    while strength(hi)[0]>floor:hi*=2
+   tr=0. if floor>=A-1e-10 else brentq(lambda t:strength(t)[0]-floor,0.,hi,xtol=1e-12)
+  nextday=min((v for v in events if v>time+1e-10),default=np.inf);span=nextday-time;step=min(span,end,tr)
+  assert np.isfinite(step) and step>=-1e-10
+  if end<=step+1e-10:AA=Aend;BB=np.sqrt(max(0.,-d*s))
+  else:AA,BB=strength(step)
+  AA=max(0.,min(AA,A));BB=max(0.,min(BB,B));iv=max(iv,abs((AA*AA-BB*BB)-(A*A-B*B))/max(1.,A*A+B*B))
+  a*=AA/A;b*=BB/B;time+=step
+  if end<=step+1e-10 and BB<=1e-9:win=1;reason='defense_main_eliminated';break
+  if tr<=step+1e-10:
+   hit=(a>1e-12)&(a<=a0*2/3+1e-8)
+   if (hit&main).any():win=-1;reason='attack_main_retreat';break
+   assert hit.any();withdraw[hit]+=a[hit];a[hit]=0.;saw_retreat+=hit.sum()
+   if abs(time-nextday)<1e-9:add(nextday)
+  elif span<=step+1e-10:add(nextday)
+  else:raise RuntimeError('unhandled event')
+ da=ra-a-withdraw;db=rb-b
+ assert min(da)>=-1e-8 and min(db)>=-1e-8
+ se=max(abs(da.sum()+a.sum()+withdraw.sum()+(a0-ra).sum()-a0.sum()),abs(db.sum()+b.sum()+(b0-rb).sum()-b0.sum()))
+ return win,reason,da,db[:n],db[n],time,first,pauses,saw_retreat,iv,se,(a0-ra).sum(),a[main].sum(),b[defmain].sum(),withdraw.sum()
+def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=1.69,initial_parent=None,independence=True,negotiation=True):
+ food_share[:]=0.;transactions.clear()
+ P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+ if governance:
+  _,_,_,c=allocation(owner)
+  # From the agreed remapped resource map, not the old I=1 population snapshot.
+  P=p.P0.to_numpy().copy();K=p.K0.to_numpy().copy()
+  if initial is not None: P,K=(np.array(v,dtype=float,copy=True) for v in initial)
+ start_population=P.sum()
+ hierarchy=Hierarchy(initial_parent); diplomacy=[]; independent_count=0; realignment_count=0
+ def record(y,wars,aw,dw,d,g,pe,ke,me,se,iv):
+  counts=np.bincount(owner,minlength=n);rows.append(dict(year=y,independences=independent_count,realignments=realignment_count,population=P.sum(),states=len(set(owner)),spheres=len(set(hierarchy.root(s) for s in owner)),max_territory=counts.max(),largest_state=counts.argmax()+1,state69_tiles=counts[68],wars=wars,attacker_wins=aw,defender_wins=dw,deaths=d,cumulative_deaths=cum,natural_increase=g,population_balance_error=pe,capacity_balance_error=ke,migration_balance_error=me,soldier_balance_error=se,square_law_relative_error=iv))
+  for j in range(n):tiles.append(dict(year=y,tile=j+1,owner=owner[j]+1,root=hierarchy.root(owner[j])+1,overlord=hierarchy.parent.get(owner[j],-1)+1,population=P[j],capacity=K[j]))
+ record(0,0,0,0,0.,0.,0.,0.,0.,0.,0.)
+ for y in range(1,years+1):
+  prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
+  independent_count=0;realignment_count=0
+  while True:
+   eligible=set(owner)-used
+   if not eligible:break
+   a=min(eligible,key=lambda s:(base[owner==s].sum(),s));used.add(a);amask=owner==a;targets=np.flatnonzero(adj[amask].any(axis=0)&~amask)
+   if not len(targets):continue
+   cap=a if governance else min(np.flatnonzero(amask),key=lambda q:(-P[q],q))
+   choice=select_target(owner,a,base,extra,hierarchy,distance_priority)
+   if choice is None:continue
+   j,b,ad,bd,anchor,am,bm,A,B=choice
+   if new and (not np.isfinite(ad[cap]) or am[cap]<=1e-12):skips+=1;continue
+   # Existing provisional submission ratio; only an independent root can bind its tree.
+   if A>=submission_ratio*B and hierarchy.submit(hierarchy.root(b),a):
+    diplomacy.append(dict(year=y,action="submission",overlord=a+1,target=b+1,ratio=A/B if B else np.inf))
+    continue
+   assert hierarchy.root(a)!=hierarchy.root(b)
+   assert not np.any((am>0)&(bm>0))
+   owner0=owner.copy()
+   win,reason,da,db,de,t,first,pauses,ret,iv0,se0,unarr,mainleft,defleft,withdraw=fight(am,bm,extra[j],j,ad,bd,anchor,cap,new)
+   loss=da+db;loss[j]+=de;P-=loss;K-=c*loss;expected_dK-=c*loss;base-=da+db;extra[j]-=de
+   dead+=loss.sum();wars+=1;aw+=win==1;dw+=win==-1;iv=max(iv,iv0);se=max(se,se0)
+   event=dict(acquired=0,migrants=0.)
+   if win==1:
+    if governance:
+     pp=P.sum();bb=base.sum();ee=extra.sum()
+     c,event=capture(owner,P,K,base,extra,a,j)
+     expected_dK+=event['capacity_delta']
+     assert abs(P.sum()-pp)<1e-7 and abs(base.sum()-bb)<1e-7 and abs(extra.sum()-ee)<1e-7
+     assert max(abs(event[v]) for v in ('food_error','industry_error','food_K_error'))<1e-9
+    else:owner[j]=a
+    hierarchy.prune(owner)
+   if independence:
+    loser=b if win==1 else a
+    if negotiation:
+     realign_events=negotiate_after_defeat(owner,P,base,extra,hierarchy,loser,y,wars,submission_ratio)
+     realignment_count+=len(realign_events)
+     diplomacy.extend(realign_events)
+    independent_events=independence_after_defeat(owner,P,hierarchy,loser,y,wars)
+    independent_count+=len(independent_events)
+    diplomacy.extend(independent_events)
+   assert min(P)>=-1e-8 and min(base)>=-1e-8 and min(extra)>=-1e-8 and min(P-base-extra)>=-1e-8
+   battles.append(dict(year=y,order=wars,attacker=a+1,defender=b+1,target=j+1,capital_distance_tiles=ad[cap],capital=cap+1,capital_arrival_day=4*ad[cap],capital_force=am[cap],main_origin=cap+1 if new else anchor+1,attack_force=A,defense_force=B,attack_states=len(set(owner0[am>0])),defense_states=len(set(owner0[bm>0])|{b}),winner='attacker' if win==1 else 'defender',reason=reason,end_day=t,first_contact=first,pauses=pauses,retreating_reinforcements=ret,attack_deaths=da.sum(),defense_deaths=db.sum()+de,acquired_tiles=event["acquired"],governance_migrants=event["migrants"],attack_withdrawn=withdraw,unarrived_attack=unarr,attack_main_survivors=mainleft,defense_main_survivors=defleft))
+  assert wars<=len(used)
+  def rhs(t,v):
+   x,kk=v[:n],v[n:2*n];G=.001*x*(kk-x);M=.0002*x*np.maximum(kk-x,0);flow=M@W-M;d=G+flow;return np.r_[d,c*d,G.sum(),flow.sum()]
+  before_growth=P.copy()
+  sol=solve_ivp(rhs,[0,1],np.r_[P,K,0.,0.],rtol=tol,atol=tol*.1,method='LSODA');assert sol.success
+  P,K=sol.y[:n,-1],sol.y[n:2*n,-1];g,me=sol.y[-2:,-1];cum+=dead;cumg+=g
+  pe=P.sum()-prev.sum()+dead-g;ke=max(abs(K-prevK-expected_dK-c*(P-before_growth)))
+  assert abs(pe)<1e-7 and ke<1e-8 and abs(me)<1e-8 and se<1e-8 and iv<1e-9 and min(P)>=0 and (governance or min(K)>=0)
+  record(y,wars,aw,dw,dead,g,pe,ke,me,se,iv)
+ print('cumulative residual',new,P.sum()-start_population+cum-cumg,'skips',skips,flush=True)
+ return pd.DataFrame(rows),pd.DataFrame(tiles),pd.DataFrame(battles),pd.DataFrame(diplomacy)

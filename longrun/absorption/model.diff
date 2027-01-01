@@ -1,0 +1,114 @@
+--- fragmentation/civitas_fragmentation.py	2026-12-31 20:54:07.734954997 +0900
++++ absorption/civitas_absorption.py	2026-12-31 20:57:11.753348231 +0900
+@@ -272,6 +272,56 @@
+         assert hierarchy.root(root)==root
+     return events
+ 
++ABSORPTION_YEARS=5
++ABSORPTION_RATIO=.01
++
++class SubordinationClock:
++    """Continuous time for each *direct* subordinate/overlord link."""
++    def __init__(self,hierarchy,year=0):
++        self.links={s:(a,year) for s,a in hierarchy.parent.items()}
++    def sync(self,hierarchy,year):
++        self.links={s:(a,self.links[s][1] if s in self.links and self.links[s][0]==a else year)
++                    for s,a in hierarchy.parent.items()}
++    def age(self,subject,year):
++        return year-self.links[subject][1] if subject in self.links else None
++
++def annual_absorption(owner,P,K,base,extra,hierarchy,clock,year,c):
++    """Merge the direct territories of tiny long-standing vassals into their immediate overlord.
++    Compare nominal mobile strength of whole descendant branches, denominator includes candidate.
++    Children of an absorbed sovereign retain autonomy under its former overlord.
++    """
++    events=[];delta_K=np.zeros(n)
++    clock.sync(hierarchy,year)
++    while True:
++        candidates=[]
++        for b,a in hierarchy.parent.items():
++            age=clock.age(b,year)
++            if age<ABSORPTION_YEARS:continue
++            sb=float(base[faction_mask(owner,hierarchy,b)].sum())
++            sa=float(base[faction_mask(owner,hierarchy,a)].sum())
++            if sa>0 and sb<ABSORPTION_RATIO*sa:
++                candidates.append((sb/sa,a,b,age,sb,sa))
++        if not candidates:break
++        ratio,a,b,age,sb,sa=min(candidates)
++        pp=P.copy();kk=K.copy();bb=base.sum();ee=extra.sum()
++        root=hierarchy.root(a)
++        old_roots=tuple(hierarchy.root(s) for s in owner)
++        children=sorted(s for s,v in hierarchy.parent.items() if v==b)
++        c,event=capture(owner,P,K,base,extra,a,b)
++        del hierarchy.parent[b]
++        for child in children:hierarchy.parent[child]=a
++        hierarchy.prune(owner)
++        clock.sync(hierarchy,year)
++        assert b not in set(owner) and b not in hierarchy.parent
++        assert tuple(hierarchy.root(s) for s in owner)==old_roots
++        assert hierarchy.root(a)==root
++        assert abs(P.sum()-pp.sum())<1e-7 and abs(base.sum()-bb)<1e-7 and abs(extra.sum()-ee)<1e-7
++        assert max(abs(event[v]) for v in ('food_error','industry_error','food_K_error'))<1e-9
++        assert np.allclose(K-kk,event['capacity_delta'],atol=1e-8,rtol=1e-10)
++        delta_K+=event['capacity_delta']
++        events.append(dict(year=year,action='absorption',phase='annual_prewar',overlord=a+1,target=b+1,sphere_root=root+1,subordination_years=age,ratio=ratio,faction_force=sb,overlord_subtree_force=sa,acquired_tiles=event['acquired'],promoted_children=len(children),governance_migrants=event['migrants'],food_error=event['food_error'],industry_error=event['industry_error'],food_K_error=event['food_K_error'],population_error=float(P.sum()-pp.sum())))
++    return c,events,delta_K
++
+ class SphereStability:
+     """Track membership by ultimate sovereign per tile, not internal hierarchy or population."""
+     def __init__(self,owner,hierarchy,window=50):
+@@ -292,7 +342,7 @@
+     def done(self,year):
+         return self.stable_years(year)>=self.window
+ 
+-def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,stable_window=50):
++def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,stable_window=50,absorption=True):
+  if not 1<=years<=300:raise ValueError("years must be 1..300")
+  food_share[:]=0.;transactions.clear()
+  P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+@@ -304,18 +354,26 @@
+  start_population=P.sum()
+  hierarchy=Hierarchy(initial_parent); diplomacy=[]; independent_count=0; realignment_count=0
+  stability=SphereStability(owner,hierarchy,stable_window)
++ clock=SubordinationClock(hierarchy);absorption_count=0;absorbed_tiles=0
+  def record(y,wars,aw,dw,d,g,pe,ke,me,se,iv):
+-  counts=np.bincount(owner,minlength=n);rows.append(dict(year=y,stable_years=stability.stable_years(y),last_sphere_change_year=stability.last_change,stop_reason=("stable" if stability.done(y) else "year_limit" if y==years else ""),independences=independent_count,realignments=realignment_count,population=P.sum(),states=len(set(owner)),spheres=len(set(hierarchy.root(s) for s in owner)),max_territory=counts.max(),largest_state=counts.argmax()+1,state69_tiles=counts[68],wars=wars,attacker_wins=aw,defender_wins=dw,deaths=d,cumulative_deaths=cum,natural_increase=g,population_balance_error=pe,capacity_balance_error=ke,migration_balance_error=me,soldier_balance_error=se,square_law_relative_error=iv))
+-  for j in range(n):tiles.append(dict(year=y,tile=j+1,owner=owner[j]+1,root=hierarchy.root(owner[j])+1,overlord=hierarchy.parent.get(owner[j],-1)+1,population=P[j],capacity=K[j]))
++  counts=np.bincount(owner,minlength=n);rows.append(dict(year=y,stable_years=stability.stable_years(y),last_sphere_change_year=stability.last_change,stop_reason=("stable" if stability.done(y) else "year_limit" if y==years else ""),independences=independent_count,realignments=realignment_count,absorptions=absorption_count,absorbed_tiles=absorbed_tiles,population=P.sum(),states=len(set(owner)),spheres=len(set(hierarchy.root(s) for s in owner)),max_territory=counts.max(),largest_state=counts.argmax()+1,state69_tiles=counts[68],wars=wars,attacker_wins=aw,defender_wins=dw,deaths=d,cumulative_deaths=cum,natural_increase=g,population_balance_error=pe,capacity_balance_error=ke,migration_balance_error=me,soldier_balance_error=se,square_law_relative_error=iv))
++  for j in range(n):tiles.append(dict(year=y,tile=j+1,owner=owner[j]+1,root=hierarchy.root(owner[j])+1,overlord=hierarchy.parent.get(owner[j],-1)+1,subordination_years=clock.age(owner[j],y),population=P[j],capacity=K[j]))
+  record(0,0,0,0,0.,0.,0.,0.,0.,0.,0.)
+  for y in range(1,years+1):
+   prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
+-  independent_count=0;realignment_count=0
++  independent_count=0;realignment_count=0;absorption_count=0;absorbed_tiles=0
+   if independence:
+    independent_events=annual_fragmentation(owner,base,extra,hierarchy,y)
+    independent_count=len(independent_events)
+    diplomacy.extend(independent_events)
+    stability.observe(owner,hierarchy,y)
++   clock.sync(hierarchy,y)
++  if absorption and governance:
++   c,absorption_events,dk=annual_absorption(owner,P,K,base,extra,hierarchy,clock,y,c)
++   expected_dK+=dk
++   absorption_count=len(absorption_events);absorbed_tiles=sum(e['acquired_tiles'] for e in absorption_events)
++   diplomacy.extend(absorption_events)
++   stability.observe(owner,hierarchy,y)
+   while True:
+    eligible=set(owner)-used
+    if not eligible:break
+@@ -331,6 +389,7 @@
+     target_root=hierarchy.root(b)
+     # A submission and a war use the same annual action right.
+     if hierarchy.submit(target_root,a):
++     clock.sync(hierarchy,y)
+      stability.observe(owner,hierarchy,y)
+      diplomacy.append(dict(year=y,action="submission",overlord=a+1,target=b+1,target_root=target_root+1,border_tile=j+1,ratio=strength_ratio(Ae,Be),attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,capital_distance_tiles=ad[cap]))
+      continue
+@@ -351,6 +410,7 @@
+      assert max(abs(event[v]) for v in ('food_error','industry_error','food_K_error'))<1e-9
+     else:owner[j]=a
+     hierarchy.prune(owner)
++    clock.sync(hierarchy,y)
+    stability.observe(owner,hierarchy,y)
+    assert min(P)>=-1e-8 and min(base)>=-1e-8 and min(extra)>=-1e-8 and min(P-base-extra)>=-1e-8
+    battles.append(dict(year=y,order=wars,attacker=a+1,defender=b+1,target=j+1,capital_distance_tiles=ad[cap],capital=cap+1,capital_arrival_day=4*ad[cap],capital_force=am[cap],main_origin=cap+1 if new else anchor+1,attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,ratio=strength_ratio(Ae,Be),attack_states=len(set(owner0[am>0])),defense_states=len(set(owner0[bm>0])|{b}),winner='attacker' if win==1 else 'defender',reason=reason,end_day=t,first_contact=first,pauses=pauses,retreating_reinforcements=ret,attack_deaths=da.sum(),defense_deaths=db.sum()+de,acquired_tiles=event["acquired"],governance_migrants=event["migrants"],attack_withdrawn=withdraw,unarrived_attack=unarr,attack_main_survivors=mainleft,defense_main_survivors=defleft))

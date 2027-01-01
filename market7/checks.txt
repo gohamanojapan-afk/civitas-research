@@ -1,0 +1,2 @@
+A gold_error 3.27418e-10 goods_error 3.30328e-08 minimum_stock 0 minimum_cash -5.55112e-17 max_price 1.04648
+B gold_error 8.46558e-09 goods_error 4.25644e-10 minimum_stock 0 minimum_cash -2.77556e-17 max_price 1.00183

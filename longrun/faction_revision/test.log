@@ -1,0 +1,10 @@
+60y snapshot: four eligible; eight branches released; descendants retained: PASS
+threshold 0.01 eligible False PASS
+threshold 0.02 eligible False PASS
+threshold 0.03 eligible False PASS
+threshold 0.05 eligible True PASS
+threshold 0.1 eligible True PASS
+Stability resets on internal changes; 50-year window: PASS
+cumulative residual True 1.0686562745831907e-11 skips 0
+10-year: 29 wars {'submission': 119, 'independence': 82} spheres 44 states 79
+residuals {'population_balance_error': 1.830358087318018e-11, 'capacity_balance_error': 9.928880634335613e-12, 'migration_balance_error': 1.0039944885736838e-13, 'soldier_balance_error': 2.842170943040401e-14, 'square_law_relative_error': 2.661648277593937e-16} cumulative 1.0459189070388675e-11

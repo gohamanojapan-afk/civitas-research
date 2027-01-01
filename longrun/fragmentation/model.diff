@@ -1,0 +1,202 @@
+--- annual_politics/civitas_annual_politics.py	2026-12-31 20:34:56.633779522 +0900
++++ fragmentation/civitas_fragmentation.py	2026-12-31 20:54:07.734954997 +0900
+@@ -115,41 +115,6 @@
+         alive=set(owner)
+         self.parent={v:w for v,w in self.parent.items() if v in alive and w in alive}
+ 
+-def independence_after_defeat(owner,P,hierarchy,loser,year,battle_order,threshold=.5):
+-    """Only the surviving defeated country's descendants may secede.
+-    Share is measured against its entire remaining ultimate diplomatic sphere.
+-    Population-based nominal strength; no new mobilization or casualty.
+-    """
+-    if loser not in set(owner): return []
+-    root=hierarchy.root(loser)
+-    strength=.1*P
+-    events=[]
+-    while True:
+-        sphere=np.array([hierarchy.root(s)==root for s in owner])
+-        total=float(strength[sphere].sum())
+-        if total<=0: break
+-        candidates=[]
+-        for subject in sorted(hierarchy.parent):
+-            if subject==loser or not hierarchy.under(subject,loser):continue
+-            faction=np.array([hierarchy.under(s,subject) for s in owner])
+-            assert np.all(~faction|sphere)
+-            force=float(strength[faction].sum())
+-            share=force/total
+-            if share>threshold and not np.isclose(share,threshold,rtol=1e-12,atol=1e-12):
+-                candidates.append((share,subject,force,faction))
+-        if not candidates: break
+-        share,subject,force,faction=max(candidates,key=lambda x:(x[0],-x[1]))
+-        old_parent=hierarchy.parent.pop(subject)
+-        assert all(hierarchy.root(s)==subject for s in set(owner[faction]))
+-        assert all(hierarchy.root(s)==root for s in set(owner[sphere&~faction]))
+-        events.append(dict(year=year,battle_order=battle_order,action="independence",
+-                           defeated_state=loser+1,overlord=old_parent+1,
+-                           target=subject+1,former_root=root+1,share=share,
+-                           faction_force=force,sphere_force=total,
+-                           faction_states=len(set(owner[faction])),
+-                           faction_tiles=int(faction.sum())))
+-    return events
+-
+ def routes(owner,a,b,j,base,hierarchy):
+     ra,rb=hierarchy.root(a),hierarchy.root(b)
+     if ra==rb: return None
+@@ -205,67 +170,6 @@
+ def faction_mask(owner,hierarchy,state):
+     return np.array([hierarchy.under(s,state) for s in owner])
+ 
+-def faction_submission(owner,base,extra,hierarchy,a,b,submission_ratio):
+-    """Existing external submission rule on two virtually independent subtrees."""
+-    if a==b or a not in hierarchy.parent or b not in hierarchy.parent:
+-        return None
+-    if hierarchy.root(a)!=hierarchy.root(b):return None
+-    if hierarchy.under(a,b) or hierarchy.under(b,a):return None
+-    virtual=Hierarchy(hierarchy.parent)
+-    del virtual.parent[a];del virtual.parent[b]
+-    amask=faction_mask(owner,virtual,a);bmask=faction_mask(owner,virtual,b)
+-    assert not np.any(amask&bmask)
+-    # Same border and connected-capital requirement as select_target.
+-    reachable=np.isfinite(bfs(a,amask)) & amask
+-    targets=np.flatnonzero(adj[reachable].any(axis=0)&bmask)
+-    for j in sorted(targets,key=lambda j:(base[j]+extra[j],j)):
+-        route=routes(owner,a,owner[j],j,base,virtual)
+-        if route is None:continue
+-        ad,bd,_=route
+-        A=float(base[np.isfinite(ad)].sum())
+-        B=float(base[np.isfinite(bd)].sum()+extra[j])
+-        am=np.where(np.isfinite(ad),base,0.)
+-        bm=np.where(np.isfinite(bd),base,0.)
+-        Ae,Be=effective_strength(am,bm,extra[j],ad,bd)
+-        if Ae>0 and Ae>Be and strength_ratio(Ae,Be)>=submission_ratio:
+-            return A,B,int(j),Ae,Be
+-    return None
+-
+-def negotiate_after_defeat(owner,P,base,extra,hierarchy,loser,year,battle_order,submission_ratio):
+-    """Only descendants of the surviving loser negotiate. One reparent per state
+-    per defeat bounds the phase; recalculate after every accepted request.
+-    No thresholds based on share here: diplomacy exhausts before secession.
+-    """
+-    if loser not in set(owner):return []
+-    events=[];moved=set()
+-    while True:
+-        subjects=[s for s in hierarchy.parent if s!=loser and hierarchy.under(s,loser)]
+-        masks={s:faction_mask(owner,hierarchy,s) for s in subjects}
+-        strengths={s:float(.1*P[masks[s]].sum()) for s in subjects}
+-        accepted=False
+-        for a in sorted(subjects,key=lambda s:(-strengths[s],s)):
+-            for b in sorted(subjects,key=lambda s:(strengths[s],s)):
+-                if b in moved or strengths[a]<=strengths[b]:continue
+-                terms=faction_submission(owner,base,extra,hierarchy,a,b,submission_ratio)
+-                if terms is None:continue
+-                A,B,j,Ae,Be=terms
+-                old=hierarchy.parent[b];root=hierarchy.root(a)
+-                hierarchy.parent[b]=a
+-                moved.add(b)
+-                assert hierarchy.root(b)==root and hierarchy.under(b,a)
+-                assert all(hierarchy.root(s)==root for s in subjects)
+-                faction=faction_mask(owner,hierarchy,a)
+-                sphere=np.array([hierarchy.root(s)==root for s in owner])
+-                share=float(P[faction].sum()/P[sphere].sum())
+-                events.append(dict(year=year,battle_order=battle_order,action="realignment",
+-                     defeated_state=loser+1,overlord=a+1,target=b+1,former_overlord=old+1,
+-                     former_root=root+1,ratio=strength_ratio(Ae,Be),
+-                     attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,border_tile=j+1,share=share))
+-                accepted=True;break
+-            if accepted:break
+-        if not accepted:break
+-    return events
+-
+ def fight(am,bm,extra,j,ad,bd,anchor,capital,new):
+  a0=am.copy();b0=np.r_[bm,extra];a=np.zeros(n);b=np.zeros(n+1)
+  ad=4*ad;bd=np.r_[4*bd,0.];first=ad[anchor]
+@@ -318,20 +222,55 @@
+  assert min(da)>=-1e-8 and min(db)>=-1e-8
+  se=max(abs(da.sum()+a.sum()+withdraw.sum()+(a0-ra).sum()-a0.sum()),abs(db.sum()+b.sum()+(b0-rb).sum()-b0.sum()))
+  return win,reason,da,db[:n],db[n],time,first,pauses,saw_retreat,iv,se,(a0-ra).sum(),a[main].sum(),b[defmain].sum(),withdraw.sum()
+-def annual_politics(owner,P,base,extra,hierarchy,year,submission_ratio,independence_threshold,negotiation=True):
+-    """One pass over the starting sovereigns; all negotiations before all independence checks."""
++def independence_assessment(owner,base,extra,hierarchy,root,subject):
++    """Test one hypothetical separation. All other branches remain with the old sovereign.
++    Use all reachable border targets as in external expansion, not only the nearest.
++    Independence requires no possible old-sovereign attack with ratio > 1.
++    """
++    assert hierarchy.root(root)==root and hierarchy.parent.get(subject)==root
++    virtual=Hierarchy(hierarchy.parent)
++    del virtual.parent[subject]
++    amask=faction_mask(owner,virtual,root)
++    bmask=faction_mask(owner,virtual,subject)
++    assert not np.any(amask&bmask)
++    reached=np.isfinite(bfs(root,amask))&amask
++    candidates=np.flatnonzero(adj[reached].any(axis=0)&bmask)
++    worst=None;valid=0
++    for j in candidates:
++        route=routes(owner,root,owner[j],j,base,virtual)
++        if route is None:continue
++        ad,bd,_=route
++        am=np.where(np.isfinite(ad),base,0.)
++        bm=np.where(np.isfinite(bd),base,0.)
++        Ae,Be=effective_strength(am,bm,extra[j],ad,bd)
++        ratio=strength_ratio(Ae,Be);valid+=1
++        # Highest hostile ratio; use tile ID for deterministic ties.
++        row=dict(ratio=ratio,attack_effective=Ae,defense_effective=Be,border_tile=int(j)+1,capital_distance_tiles=float(ad[root]))
++        if worst is None or ratio>worst['ratio']:worst=row
++    if worst is None:
++        worst=dict(ratio=0.,attack_effective=0.,defense_effective=None,border_tile=None,capital_distance_tiles=None)
++    return dict(**worst,reachable_targets=valid,eligible=bool(base[bmask].sum()>1e-12 and worst['ratio']<=1.))
++
++def annual_fragmentation(owner,base,extra,hierarchy,year):
++    """Snapshot beginning-of-year sovereigns; if any direct branch is safe, release ALL direct branches.
++    Grandchildren stay with their original immediate overlord. No internal reparenting.
++    """
+     roots=sorted({hierarchy.root(s) for s in owner})
+-    realign=[]; independ=[]
+-    if negotiation:
+-        for root in roots:
+-            realign.extend(negotiate_after_defeat(owner,P,base,extra,hierarchy,root,year,0,submission_ratio))
++    events=[]
+     for root in roots:
+-        independ.extend(independence_after_defeat(owner,P,hierarchy,root,year,0,independence_threshold))
+-    for event in realign+independ:
+-        event['phase']='annual_prewar'
+-        event['sphere_root']=event.pop('defeated_state')
+-        event['battle_order']=None
+-    return realign,independ
++        children=sorted(s for s,parent in hierarchy.parent.items() if parent==root)
++        checks=[(s,independence_assessment(owner,base,extra,hierarchy,root,s)) for s in children]
++        triggers=[(s,r) for s,r in checks if r['eligible']]
++        if not triggers:continue
++        trigger,trigger_check=min(triggers,key=lambda e:(e[1]['ratio'],e[0]))
++        # Each mask is evaluated before the simultaneous partition.
++        masks={s:faction_mask(owner,hierarchy,s) for s in children}
++        for s in children:del hierarchy.parent[s]
++        for s,assessment in checks:
++            assert all(hierarchy.root(v)==s for v in set(owner[masks[s]]))
++            events.append(dict(year=year,action='independence',phase='annual_prewar',sphere_root=root+1,former_root=root+1,overlord=root+1,target=s+1,trigger_faction=trigger+1,trigger_ratio=trigger_check['ratio'],own_eligible=assessment['eligible'],faction_states=len(set(owner[masks[s]])),faction_tiles=int(masks[s].sum()),**{k:v for k,v in assessment.items() if k!='eligible'}))
++        assert hierarchy.root(root)==root
++    return events
+ 
+ class SphereStability:
+     """Track membership by ultimate sovereign per tile, not internal hierarchy or population."""
+@@ -353,7 +292,7 @@
+     def done(self,year):
+         return self.stable_years(year)>=self.window
+ 
+-def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,negotiation=True,independence_threshold=.5,stable_window=50):
++def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,stable_window=50):
+  if not 1<=years<=300:raise ValueError("years must be 1..300")
+  food_share[:]=0.;transactions.clear()
+  P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+@@ -373,9 +312,9 @@
+   prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
+   independent_count=0;realignment_count=0
+   if independence:
+-   realign_events,independent_events=annual_politics(owner,P,base,extra,hierarchy,y,submission_ratio,independence_threshold,negotiation)
+-   realignment_count=len(realign_events);independent_count=len(independent_events)
+-   diplomacy.extend(realign_events+independent_events)
++   independent_events=annual_fragmentation(owner,base,extra,hierarchy,y)
++   independent_count=len(independent_events)
++   diplomacy.extend(independent_events)
+    stability.observe(owner,hierarchy,y)
+   while True:
+    eligible=set(owner)-used

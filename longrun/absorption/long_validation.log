@@ -1,0 +1,4 @@
+mode  unification_year  end_year  root  states  spheres   population  wars  attacker_wins  defender_wins  submissions  independences  absorptions  cumulative_deaths  state69_tiles  population_residual
+  on                10        60    69      72        1 48649.173033    37             14             23           79              2            5        3187.785217              2         3.819878e-11
+ off                10        60    69      77        1 47205.976076    37             14             23           79              2            0        3187.831727              1         2.728484e-12
+PASS: replay, conservation, hierarchy, actions, thresholds, early stop

@@ -1,0 +1,1 @@
+Use existing 91-tile experimental workspace with original inputs and threshold_45 CSVs for regression. Run python experiment/compare_repeat_submission.py and python experiment/plot_repeat_submission.py. External successful submissions preserve war right, same requester-target once per year, other rules unchanged.

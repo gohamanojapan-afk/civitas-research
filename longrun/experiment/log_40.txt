@@ -1,0 +1,14 @@
+cumulative residual True 4.729372449219227e-11 skips 0
+40 100y exact cumulative residual 5.4569682106375694e-11 max residuals {'population_balance_error': 2.8490321213325842e-11, 'capacity_balance_error': 1.1412059673323773e-11, 'migration_balance_error': 7.635972289179129e-14, 'soldier_balance_error': 1.1368683772161603e-13, 'square_law_relative_error': 3.78496029387506e-16}
+ year   population  states  spheres  largest_sphere  cumulative_deaths
+  100 45879.628008      77       37              14        5809.179086
+  150 46777.460104      77       37              14        5809.179086
+  200 46801.599744      77       37              14        5809.179086
+  250 46806.471618      77       37              14        5809.179086
+  300 46807.694967      77       37              14        5809.179086
+100 wars 87 ind 1 realign 1
+150 wars 87 ind 1 realign 1
+200 wars 87 ind 1 realign 1
+250 wars 87 ind 1 realign 1
+300 wars 87 ind 1 realign 1
+last war 96 last submission 96 roots {38: 14, 69: 14, 35: 12, 46: 7, 45: 7, 72: 4, 31: 3, 5: 1, 2: 1, 1: 1, 4: 1, 3: 1, 6: 1, 14: 1, 13: 1, 12: 1, 11: 1, 32: 1, 22: 1, 7: 1, 8: 1, 33: 1, 36: 1, 51: 1, 47: 1, 58: 1, 63: 1, 64: 1, 73: 1, 79: 1, 80: 1, 86: 1, 87: 1, 88: 1, 89: 1, 90: 1, 91: 1}

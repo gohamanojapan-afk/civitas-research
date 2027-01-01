@@ -1,0 +1,14 @@
+near war overrides distant submission: PASS
+near submission overrides distant war: PASS
+same distance, weakest effective defense wins: PASS
+thresholds and no eligible target: PASS
+cumulative residual True 2.9558577807620168e-12 skips 0
+5y PASS: wars 25 submissions 49 max actions per actor-year 1 states 85 spheres 37
+max residuals {'population_balance_error': 1.283240180782741e-11, 'capacity_balance_error': 1.1361688066063858e-11, 'migration_balance_error': 4.00325813742477e-15, 'soldier_balance_error': 2.842170943040401e-14, 'square_law_relative_error': 4.687728480636025e-16} cumulative 2.9558577807620168e-12
+Year breakdown: action  submission  war
+year                   
+1               13    6
+2               11    5
+3               10    5
+4                9    4
+5                6    5

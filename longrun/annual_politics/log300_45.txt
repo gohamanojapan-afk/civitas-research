@@ -1,0 +1,35 @@
+progress 45: year 1, 0.00s
+progress 45: year 10, 0.87s
+progress 45: year 20, 2.40s
+progress 45: year 30, 3.92s
+progress 45: year 40, 5.62s
+progress 45: year 50, 7.77s
+progress 45: year 60, 9.76s
+progress 45: year 70, 11.86s
+progress 45: year 80, 13.74s
+progress 45: year 90, 15.78s
+progress 45: year 100, 17.67s
+progress 45: year 110, 19.68s
+progress 45: year 120, 21.53s
+progress 45: year 130, 23.89s
+progress 45: year 140, 25.91s
+progress 45: year 150, 28.14s
+progress 45: year 160, 30.59s
+progress 45: year 170, 32.41s
+progress 45: year 180, 34.59s
+progress 45: year 190, 36.70s
+progress 45: year 200, 38.76s
+progress 45: year 210, 41.22s
+progress 45: year 220, 43.43s
+progress 45: year 230, 46.61s
+progress 45: year 240, 50.45s
+progress 45: year 250, 54.29s
+progress 45: year 260, 57.82s
+progress 45: year 270, 61.49s
+progress 45: year 280, 65.24s
+progress 45: year 290, 69.36s
+progress 45: year 300, 72.77s
+cumulative residual True -1.7462298274040222e-10 skips 0
+45 {'year': 300, 'stable_years': 0, 'last_sphere_change_year': 300, 'stop_reason': 'year_limit', 'independences': 1, 'realignments': 27, 'population': 42935.990691131265, 'states': 78, 'spheres': 2, 'max_territory': 4, 'largest_state': 36, 'state69_tiles': 2, 'wars': 0, 'attacker_wins': 0, 'defender_wins': 0, 'deaths': 0.0, 'cumulative_deaths': 235485.01897323903, 'natural_increase': 669.2218035436548, 'population_balance_error': -2.1600499167107046e-12, 'capacity_balance_error': 8.15703060652595e-12, 'migration_balance_error': 4.3523972736599577e-13, 'soldier_balance_error': 0.0, 'square_law_relative_error': 0.0, 'largest_sphere': 90}
+battle {'defender': 183, 'attacker': 15} dipl {'realignment': 19435, 'submission': 382, 'independence': 304} last war 299 last diplomacy 300
+first unity nan nan max residuals {'population_balance_error': 2.9899638320785016e-11, 'capacity_balance_error': 1.6768808563938364e-11, 'migration_balance_error': 1.2264532782989287e-12, 'soldier_balance_error': 1.3642420526593924e-12, 'square_law_relative_error': 4.687728480636025e-16} cumulative -8.731149137020111e-11

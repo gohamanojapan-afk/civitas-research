@@ -1,0 +1,84 @@
+--- absorption/civitas_absorption.py	2026-12-31 20:57:11.753348231 +0900
++++ faction_revision/civitas_faction_revision.py	2026-12-31 21:50:55.079370889 +0900
+@@ -223,16 +223,17 @@
+  se=max(abs(da.sum()+a.sum()+withdraw.sum()+(a0-ra).sum()-a0.sum()),abs(db.sum()+b.sum()+(b0-rb).sum()-b0.sum()))
+  return win,reason,da,db[:n],db[n],time,first,pauses,saw_retreat,iv,se,(a0-ra).sum(),a[main].sum(),b[defmain].sum(),withdraw.sum()
+ def independence_assessment(owner,base,extra,hierarchy,root,subject):
+-    """Test one hypothetical separation. All other branches remain with the old sovereign.
++    """Test simultaneous separation of all direct branches; others are neutral.
+     Use all reachable border targets as in external expansion, not only the nearest.
+     Independence requires no possible old-sovereign attack with ratio > 1.
+     """
+     assert hierarchy.root(root)==root and hierarchy.parent.get(subject)==root
+     virtual=Hierarchy(hierarchy.parent)
+-    del virtual.parent[subject]
++    for branch in [s for s,a in virtual.parent.items() if a==root]:
++        del virtual.parent[branch]
+     amask=faction_mask(owner,virtual,root)
+     bmask=faction_mask(owner,virtual,subject)
+-    assert not np.any(amask&bmask)
++    assert np.array_equal(amask,owner==root) and not np.any(amask&bmask)
+     reached=np.isfinite(bfs(root,amask))&amask
+     candidates=np.flatnonzero(adj[reached].any(axis=0)&bmask)
+     worst=None;valid=0
+@@ -285,11 +286,12 @@
+     def age(self,subject,year):
+         return year-self.links[subject][1] if subject in self.links else None
+ 
+-def annual_absorption(owner,P,K,base,extra,hierarchy,clock,year,c):
++def annual_absorption(owner,P,K,base,extra,hierarchy,clock,year,c,absorption_ratio=ABSORPTION_RATIO):
+     """Merge the direct territories of tiny long-standing vassals into their immediate overlord.
+     Compare nominal mobile strength of whole descendant branches, denominator includes candidate.
+     Children of an absorbed sovereign retain autonomy under its former overlord.
+     """
++    if not 0<absorption_ratio<=1: raise ValueError("invalid absorption threshold")
+     events=[];delta_K=np.zeros(n)
+     clock.sync(hierarchy,year)
+     while True:
+@@ -299,7 +301,7 @@
+             if age<ABSORPTION_YEARS:continue
+             sb=float(base[faction_mask(owner,hierarchy,b)].sum())
+             sa=float(base[faction_mask(owner,hierarchy,a)].sum())
+-            if sa>0 and sb<ABSORPTION_RATIO*sa:
++            if sa>0 and sb<absorption_ratio*sa:
+                 candidates.append((sb/sa,a,b,age,sb,sa))
+         if not candidates:break
+         ratio,a,b,age,sb,sa=min(candidates)
+@@ -323,7 +325,7 @@
+     return c,events,delta_K
+ 
+ class SphereStability:
+-    """Track membership by ultimate sovereign per tile, not internal hierarchy or population."""
++    """Track ultimate sovereign, direct owner and parent relations; ignore population."""
+     def __init__(self,owner,hierarchy,window=50):
+         if not 1<=window<=300: raise ValueError('invalid stability window')
+         self.window=window
+@@ -331,7 +333,7 @@
+         self.last_change=0
+     @staticmethod
+     def snapshot(owner,hierarchy):
+-        return tuple(hierarchy.root(s) for s in owner)
++        return (tuple(hierarchy.root(s) for s in owner),tuple(owner),tuple(sorted(hierarchy.parent.items())))
+     def observe(self,owner,hierarchy,year):
+         current=self.snapshot(owner,hierarchy)
+         if current!=self.signature:
+@@ -342,8 +344,9 @@
+     def done(self,year):
+         return self.stable_years(year)>=self.window
+ 
+-def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,stable_window=50,absorption=True):
++def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,stable_window=50,absorption=True,absorption_ratio=ABSORPTION_RATIO):
+  if not 1<=years<=300:raise ValueError("years must be 1..300")
++ if not 0<absorption_ratio<=1:raise ValueError("invalid absorption threshold")
+  food_share[:]=0.;transactions.clear()
+  P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+  if governance:
+@@ -369,7 +372,7 @@
+    stability.observe(owner,hierarchy,y)
+    clock.sync(hierarchy,y)
+   if absorption and governance:
+-   c,absorption_events,dk=annual_absorption(owner,P,K,base,extra,hierarchy,clock,y,c)
++   c,absorption_events,dk=annual_absorption(owner,P,K,base,extra,hierarchy,clock,y,c,absorption_ratio)
+    expected_dK+=dk
+    absorption_count=len(absorption_events);absorbed_tiles=sum(e['acquired_tiles'] for e in absorption_events)
+    diplomacy.extend(absorption_events)

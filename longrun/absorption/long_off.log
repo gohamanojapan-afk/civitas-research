@@ -1,0 +1,9 @@
+year 1 elapsed 0.0
+year 10 elapsed 0.85
+year 20 elapsed 1.75
+year 30 elapsed 2.58
+year 40 elapsed 3.41
+year 50 elapsed 4.28
+year 60 elapsed 5.17
+cumulative residual True 1.8189894035458565e-12 skips 0
+finished off 5.3 [{'year': 60, 'stable_years': 50, 'last_sphere_change_year': 10, 'stop_reason': 'stable', 'independences': 0, 'realignments': 0, 'absorptions': 0, 'absorbed_tiles': 0, 'population': 47205.97607604323, 'states': 77, 'spheres': 1, 'max_territory': 5, 'largest_state': 36, 'state69_tiles': 1, 'wars': 0, 'attacker_wins': 0, 'defender_wins': 0, 'deaths': 0.0, 'cumulative_deaths': 3187.831726728372, 'natural_increase': 1.671498045356246, 'population_balance_error': -9.138911849504439e-12, 'capacity_balance_error': 2.6977011119769245e-12, 'migration_balance_error': 2.1720882208831195e-18, 'soldier_balance_error': 0.0, 'square_law_relative_error': 0.0, 'largest_sphere': 91}]

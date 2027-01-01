@@ -1,0 +1,82 @@
+--- subtree_policy/civitas_subtree_policy.py	2026-12-31 20:15:40.200233304 +0900
++++ unified_policy/civitas_unified_policy.py	2026-12-31 20:25:11.545668011 +0900
+@@ -175,19 +175,18 @@
+ def strength_ratio(A,B):
+     return A/B if B>0 else (np.inf if A>0 else 0.)
+ 
+-def select_target(owner,a,base,extra,hierarchy,submission_ratio=SUBMISSION_RATIO,asked=None):
+-    """Exhaust eligible diplomacy first, then nearest eligible battle.
+-    Weakness = distance-adjusted combined defending strength.
++def select_target(owner,a,base,extra,hierarchy,submission_ratio=SUBMISSION_RATIO):
++    """Nearest eligible external target, regardless of action type.
++    Tie: distance-adjusted combined defending strength, then tile ID.
+     Use reachable borders of the attacker and all descendants; existing routes unchanged.
+     """
+-    asked=set() if asked is None else asked
+     ra=hierarchy.root(a)
+     sphere=np.array([hierarchy.root(s)==ra for s in owner])
+     subtree=np.array([hierarchy.under(s,a) for s in owner])
+     reachable=np.isfinite(bfs(a,sphere)) & subtree
+     if base[a]<=1e-12:return None
+     candidates=np.flatnonzero(adj[reachable].any(axis=0)&~sphere)
+-    diplomacy=[];war=[]
++    pool=[]
+     for j in candidates:
+         b=owner[j]
+         route=routes(owner,a,b,j,base,hierarchy)
+@@ -199,14 +198,8 @@
+         assert not np.any((am>0)&(bm>0))
+         Ae,Be=effective_strength(am,bm,extra[j],ad,bd)
+         if Ae<=Be or Ae<=0:continue
+-        ratio=strength_ratio(Ae,Be)
+         choice=(j,b,ad,bd,anchor,am,bm,A,B,Ae,Be)
+-        if ratio>=submission_ratio:
+-            if (a,hierarchy.root(b)) not in asked and (a,b) not in asked:
+-                diplomacy.append(((Be,ad[a],int(j)),choice))
+-        else:
+-            war.append(((ad[a],Be,int(j)),choice))
+-    pool=diplomacy or war
++        pool.append(((ad[a],Be,int(j)),choice))
+     return min(pool,key=lambda item:item[0])[1] if pool else None
+ 
+ def faction_mask(owner,hierarchy,state):
+@@ -325,7 +318,7 @@
+  assert min(da)>=-1e-8 and min(db)>=-1e-8
+  se=max(abs(da.sum()+a.sum()+withdraw.sum()+(a0-ra).sum()-a0.sum()),abs(db.sum()+b.sum()+(b0-rb).sum()-b0.sum()))
+  return win,reason,da,db[:n],db[n],time,first,pauses,saw_retreat,iv,se,(a0-ra).sum(),a[main].sum(),b[defmain].sum(),withdraw.sum()
+-def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,negotiation=True,independence_threshold=.5,repeat_submission=True):
++def run(new=True,tol=1e-9,governance=True,years=100,initial=None,distance_priority=False,submission_ratio=SUBMISSION_RATIO,initial_parent=None,independence=True,negotiation=True,independence_threshold=.5):
+  food_share[:]=0.;transactions.clear()
+  P=P0.copy();K=K0.copy();owner=np.arange(n);c=p.c.to_numpy().copy();rows=[];tiles=[];battles=[];cum=0.;cumg=0.;skips=0
+  if governance:
+@@ -340,7 +333,7 @@
+   for j in range(n):tiles.append(dict(year=y,tile=j+1,owner=owner[j]+1,root=hierarchy.root(owner[j])+1,overlord=hierarchy.parent.get(owner[j],-1)+1,population=P[j],capacity=K[j]))
+  record(0,0,0,0,0.,0.,0.,0.,0.,0.,0.)
+  for y in range(1,years+1):
+-  prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();asked=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
++  prev=P.copy();prevK=K.copy();base=.1*P;extra=.2*P;used=set();wars=aw=dw=0;dead=se=iv=0.;expected_dK=np.zeros(n)
+   independent_count=0;realignment_count=0
+   while True:
+    eligible=set(owner)-used
+@@ -348,19 +341,16 @@
+    a=min(eligible,key=lambda s:(base[owner==s].sum(),s));used.add(a);amask=owner==a
+    # select_target owns the subtree-border eligibility check; never short-circuit on direct borders.
+    cap=a if governance else min(np.flatnonzero(amask),key=lambda q:(-P[q],q))
+-   choice=select_target(owner,a,base,extra,hierarchy,submission_ratio,asked)
++   choice=select_target(owner,a,base,extra,hierarchy,submission_ratio)
+    if choice is None:continue
+    j,b,ad,bd,anchor,am,bm,A,B,Ae,Be=choice
+    if new and (not np.isfinite(ad[cap]) or am[cap]<=1e-12):skips+=1;continue
+    # Existing provisional submission ratio; only an independent root can bind its tree.
+    if strength_ratio(Ae,Be)>=submission_ratio:
+     target_root=hierarchy.root(b)
+-    # Each requester may ask the same sovereign only once per year.
+-    if repeat_submission and ((a,target_root) in asked or (a,b) in asked):continue
++    # A submission and a war use the same annual action right.
+     if hierarchy.submit(target_root,a):
+-     asked.update(((a,target_root),(a,b)))
+      diplomacy.append(dict(year=y,action="submission",overlord=a+1,target=b+1,target_root=target_root+1,border_tile=j+1,ratio=strength_ratio(Ae,Be),attack_force=A,defense_force=B,attack_effective=Ae,defense_effective=Be,capital_distance_tiles=ad[cap]))
+-     if repeat_submission:used.remove(a)
+      continue
+    assert 1<strength_ratio(Ae,Be)<submission_ratio
+    assert hierarchy.root(a)!=hierarchy.root(b)

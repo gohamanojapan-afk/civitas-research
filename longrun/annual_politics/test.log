@@ -1,0 +1,10 @@
+Annual faction negotiation, no defeat; internal reparent does not reset timer: PASS
+Annual independence and transient sphere change reset timer: PASS
+cumulative residual True 0.0 skips 0
+Newly independent state eligible in same-year external phase: PASS
+cumulative residual True 0.0 skips 0
+cumulative residual True 0.0 skips 0
+Actual 50-year early termination and hard limit: PASS
+cumulative residual True 5.059064278611913e-12 skips 0
+5y: 24 wars {'submission': 50, 'realignment': 11, 'independence': 1} spheres 35
+max residual {'population_balance_error': 1.283240180782741e-11, 'capacity_balance_error': 1.1361688066063858e-11, 'migration_balance_error': 1.3659036454700436e-14, 'soldier_balance_error': 2.842170943040401e-14, 'square_law_relative_error': 4.687728480636025e-16} cumulative 5.059064278611913e-12

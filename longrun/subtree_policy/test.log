@@ -1,0 +1,6 @@
+frozen 69: 0 -> 13 candidate borders; selected 91 ratio 122.63942211234125
+frozen eligible actors 14
+grandchild border and nearest war; no sibling/parent troops or border
+virtual faction border test passed
+cumulative residual True 3.524291969370097e-12 skips 0
+5y {'defender': 4, 'attacker': 2} {'submission': 86} states 89 spheres 3 max residuals {'population_balance_error': 1.354649725726631e-11, 'capacity_balance_error': 1.886580301702079e-12, 'migration_balance_error': 2.7660660191011145e-14, 'soldier_balance_error': 3.552713678800501e-15, 'square_law_relative_error': 1.7166839906682338e-16} cumulative 3.524291969370097e-12

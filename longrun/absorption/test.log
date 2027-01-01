@@ -1,0 +1,11 @@
+Year 4 rejected; year 5 accepted; subordinate child retained, new link clock resets; resource/population conservation: PASS
+Exactly 1% rejected; below 1% accepted: PASS
+Full descendant strength used: PASS
+Secession, resubmission, changed direct overlord reset age: PASS
+Multi-tile absorption via existing transfer: PASS
+cumulative residual True 2.2737367544323206e-12 skips 0
+cumulative residual True 2.2737367544323206e-12 skips 0
+Disabled absorption exact regression: PASS
+cumulative residual True -3.637978807091713e-12 skips 0
+10-year: 37 wars {'submission': 79, 'absorption': 3, 'independence': 2} spheres 1 states 74 absorbed tiles 3
+residuals {'population_balance_error': 1.3528733688872308e-11, 'capacity_balance_error': 1.0628498081644011e-11, 'migration_balance_error': 2.1651697257327147e-13, 'soldier_balance_error': 5.684341886080802e-14, 'square_law_relative_error': 4.687728480636025e-16} cumulative -3.637978807091713e-12

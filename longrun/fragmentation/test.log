@@ -1,0 +1,9 @@
+Strong branch triggers complete direct-faction split, grandchild retained, no resource or population mutation: PASS
+Exact R=1 accepted; R>1 rejected: PASS
+Worst reachable frontier evaluated: PASS
+No feasible attack vs empty branch handled: PASS
+cumulative residual True 0.0 skips 0
+Same-year external action right retained: PASS
+cumulative residual True 2.2737367544323206e-12 skips 0
+5-year: 26 wars {'submission': 50, 'independence': 2} spheres 37 fragmentations 1
+residuals {'population_balance_error': 1.283240180782741e-11, 'capacity_balance_error': 2.3441387719813633e-12, 'migration_balance_error': 4.554394002823447e-15, 'soldier_balance_error': 2.842170943040401e-14, 'square_law_relative_error': 4.687728480636025e-16} cumulative 2.2737367544323206e-12

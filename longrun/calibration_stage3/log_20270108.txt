@@ -1,0 +1,2 @@
+cumulative residual True -1.4551915228366852e-11 skips 0
+20270108 {('actual', False, 'defender'): 19, ('actual', True, 'attacker'): 19, ('actual', True, 'defender'): 20, ('avoided', True, 'attacker'): 47, ('previously_rejected_newly_selected', True, 'attacker'): 1} {'considered': 6774, 'newly_selected': 1}

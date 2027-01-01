@@ -1,0 +1,2 @@
+cumulative residual True 4.729372449219227e-11 skips 0
+40 baseline match {('actual', 'attacker'): 15, ('actual', 'defender'): 72, ('avoided', 'attacker'): 44}

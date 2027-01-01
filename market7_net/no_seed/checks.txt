@@ -1,0 +1,2 @@
+A gold_error 3.99195e-08 goods_error 7.27596e-12 minimum_stock 0 minimum_cash 0 max_price 1
+B gold_error 3.99195e-08 goods_error 7.27596e-12 minimum_stock 0 minimum_cash 0 max_price 9.90902e+17

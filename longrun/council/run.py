@@ -82,6 +82,18 @@ def forecast(o,h,x,z,r,groups,plan):
             oo[o==b if j==b else np.arange(m.n)==j]=r
             hh.prune(oo)
     return oo,hh,xx,zz,loss
+def council_options(options,h):
+    """Keep every war target and the first ranked demand per sovereign."""
+    seen=set()
+    result=[]
+    for c in options:
+        if c[-2]/c[-1]>=1.30:
+            sovereign=h.root(c[1])
+            if sovereign in seen:continue
+            seen.add(sovereign)
+        result.append(c)
+    return result
+
 def decide(o,h,x,z,r,y,used,direct=False,population=None):
     if r not in o or r in used:return None
     children=sorted(a for a,b in h.parent.items() if b==r)
@@ -93,6 +105,7 @@ def decide(o,h,x,z,r,y,used,direct=False,population=None):
     options=m.proposals(o,r,x,z,h,direct)
     if not options:return None
     if len(group)==1:return options[0],members
+    options=council_options(options,h)
     masks=np.array([np.isin(o,list(v)) for v in group.values()])
     w=masks@x
     # Use actual population at this decision, including prior casualties this year.

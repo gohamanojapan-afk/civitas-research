@@ -1,11 +1,11 @@
-"""From longrun: python council/all_threats.py vote (or threat).
-The archived security mode remains a separate control. Use 'check' for local tests.
+"""From longrun: python council/all_threats.py vote (or threat, security).
+Security retains the original before-after safety check. Use 'check' for local tests.
 """
 import sys
 from pathlib import Path
 check=sys.argv[1]=='check'
 if check:sys.argv[1]='vote'
-assert sys.argv[1] in ('vote','threat')
+assert sys.argv[1] in ('vote','threat','security')
 src=Path('council/run.py').read_text().split('save(m.run(**args))')[0]
 exec(src.replace("Path('council')/mode","Path('council/all_threats')/mode").replace('out.mkdir(','out.mkdir(parents=True,'))
 
@@ -43,7 +43,8 @@ def assess_all(owner,base,extra,hierarchy,root,subject):
     return dict(**worst,reachable_targets=len(reachable),
                 eligible=bool(base[own].sum()>1e-12 and worst['ratio']<=1.))
 
-m.independence_assessment=assess_all
+old_assess=assess_all
+m.independence_assessment=assess if mode=='security' else assess_all
 if check:
     # One isolated tile facing a third state; the old sovereign has no border.
     o=np.full(m.n,1);o[0]=0;o[-1]=m.n-1

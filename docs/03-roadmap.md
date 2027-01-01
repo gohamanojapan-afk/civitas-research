@@ -206,3 +206,53 @@ def run(policy, food):
 for food in (.5,.7):
     for policy in ('price','mix'): run(policy,food)
 ```
+
+### 工程3/7 中央価格の観測遅れ（2市場・30便）
+
+直前の価格順の試算で、選択に用いる中央価格だけを d 便前に変更。産地は現在価格。履歴不足時は初値。初便だけ混載。遅れなしで先の輸送量を再現した。実際の売買価格は各便の更新直前。便内の価格変化、複数商人の同時発注、在庫切れや輸送経費は扱わない。d は情報の古さの感度条件で、移動日数ではない。
+
+出力順は食料需要比、d、便列、食料輸送量、同一商品連続便数の最大値、選んだ商品の実際の価格差が他方を下回った便数（初便除外）、価格差が非正の便数、累積粗利。F 食料、I 工業品、M 混載。
+
+```text
+0.5 0 MFFIFIFIFIFIFIFIFIFIFIFIFIFIFI 15.5 2 0 0 18.189
+0.5 1 MFFFIIFFIIFFIIFFIIFFIIFFIIFFII 15.5 3 7 0 18.11
+0.5 2 MFFFIIIFFFIIIFFFIIIFFFIIIFFFFI 16.5 4 10 0 18.138
+0.5 4 MFFFFIIIIIFFFFFFIIIIIIFFFFFFII 16.5 6 12 0 18.098
+0.5 8 MFFFFIFIFIIIIIFIFIFFFFFFFIFIII 16.5 7 13 0 18.074
+0.7 0 MFFFFIFFIFFIFFIFFFIFFIFFIFFFIF 21.5 4 0 0 17.578
+0.7 1 MFFFFIFFFIIFFFFIIFFFFFIIFFFFII 20.5 5 7 0 17.507
+0.7 2 MFFFFFIIFFFFIFIFFFFIIIFFFFFFFI 21.5 7 7 0 17.675
+0.7 4 MFFFFFFIIFIIFFFFFFFFIIFIIFFFFF 21.5 8 8 0 18.028
+0.7 8 MFFFFFFFIFFIIIFIIFFIFFFFFFFFFF 22.5 10 11 0 17.913
+```
+
+全条件で価格差が非正の便はゼロ。総量の偏りが小さくても、同じ商品の連続輸送が長くなった。7市場での欠品や利益の増減はこの試算だけでは判断できない。
+
+```python
+from itertools import groupby
+def test(f,d):
+    a,b=[1.5,1.2],[1.,1.]
+    hist=[]
+    seq=''
+    bad=miss=0
+    gross=0
+    for t in range(30):
+        hist.append(a.copy())
+        old=hist[max(0,t-d)]
+        est=[x-y for x,y in zip(old,b)]
+        real=[x-y for x,y in zip(a,b)]
+        k=0 if est[0]>=est[1] else 1
+        assert not t or est[k]>0
+        q=[.5,.5] if not t else [int(i==k) for i in range(2)]
+        seq+='FI'[k] if t else 'M'
+        bad+=any(q[i] and real[i]<=0 for i in range(2))
+        miss+=bool(t and real[k]<max(real))
+        gross+=sum(x*y for x,y in zip(real,q))
+        for i,n in enumerate((f,1-f)):
+            z=4*22/365*(n-q[i])/(2+n+q[i]+1e-12)
+            a[i]*=1+z
+            b[i]*=1-z
+    print(f,d,seq,seq.count('F')+.5,max(len(list(g)) for _,g in groupby(seq)),miss,bad,round(gross,3))
+for f in (.5,.7):
+    for d in (0,1,2,4,8): test(f,d)
+```

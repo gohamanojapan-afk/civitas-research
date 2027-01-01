@@ -1,4 +1,4 @@
-"""From longrun, run python council/run.py vote then python council/year84.py."""
+"""Replay the archived year 83 snapshot from longrun with python council/year84.py."""
 import sys
 from pathlib import Path
 sys.argv=['council/run.py','vote']
@@ -41,17 +41,25 @@ for c in plans:
         rows.append([c[0]+1,a+1,w[i]/w.sum(),c[-2]/c[-1],relative[i],loss[i],*pre[:,i],*post[:,i],base[i],base[i]+delta[0,i],base[i]+delta[1,i],base[i]+delta[:,i].sum()])
 df=pd.DataFrame(rows,columns='tile voter share ratio relative_gain loss_rate external internal external_after internal_after vote outside_only inside_only threat'.split())
 print(df.query('tile==11').round(5).to_string(index=False))
+current_options=council_options
+council_options=lambda options,h: options  # Replay archived ballot first.
+mode="vote"
+assert decide(o,h,x,z,r,84,set()) is None
+legacy=log[-1]
+council_options=current_options
+assert [c[0]+1 for c in council_options(plans,h)]==[27,48,10,11,50]
 for mode in ['vote','threat']:
     decide(o,h,x,z,r,84,set())
     print(log[-1])
     if mode=='vote':
         original=pd.read_csv(out/'votes.csv').query('year==84').iloc[0]
-        assert original.target==log[-1]['target']==11
-        assert np.allclose([original.yes,original.no],[log[-1]['yes'],log[-1]['no']])
+        assert original.target==legacy['target']==11
+        assert log[-1]["target"]==10 and log[-1]["passed"] and log[-1]["options"]==5
+        assert np.allclose([original.yes,original.no],[legacy['yes'],legacy['no']])
     part=df[df.tile==log[-1]['target']]
     assert np.isclose(part.loc[part[mode]>1e-10,'share'].sum(),log[-1]['yes']/w.sum())
     print(part.round(5).to_string(index=False))
-df.to_csv('council/year84.csv',index=False)
+# Keep the archived breakdown unchanged.
 # Sensitivity: replace only threat inputs with next levy on surviving population.
 mode='threat'
 orig=danger

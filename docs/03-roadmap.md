@@ -256,3 +256,57 @@ def test(f,d):
 for f in (.5,.7):
     for d in (0,1,2,4,8): test(f,d)
 ```
+
+### 工程3/7 同一路線の地方商人と中央商人（30期の感度試算）
+
+B所属の往路とA所属の帰路が同じB→Aを使う区間だけを比較。前節と同じ初値、需要、22日刻み。両者は買付地Bの現在価格を見て同時に選択する。A価格は地方側2期前、中央側2期前または1期前。これは情報差の仮定で、所属だけで鮮度が決まるわけではない。初回混載後は正の最大価格差を選び、なければ見送る。A→Bの輸送、移動途中の価格変動、商人同士の直接約定や情報交換は未接続。
+
+比較用に全輸送量が供給になる旧試算を維持。価格差が非正の量は採用ルールなら販売を見合わせる候補。売れ残りを繰り越す実商売の損失額ではない。資金・在庫・扶養費・保存則は未検証。
+
+追加需要が半々、合計能力1で同じ情報なら単独と分割は一致。中央側だけ1期新しくすると両者の選択が29回中6回分かれる。合計2では情報差ありで44中13、同じ情報で50中14が非正。需要7対3でも合計2で逆転が生じた。
+
+列は食料比、各商人の（能力,遅れ）、初回を除く共同出荷期数、同一商品選択期数、総量、非正量、最初の非正（期,財,A価格,B価格）、全量売却仮定の粗利、期別選択。各組の左が地方、右が中央。ハイフンは見送り。
+
+```text
+0.5 [(1, 2)] 0 0 30.0 0 None 18.14 M F F F I I I F F F I I I F F F I I I F F F I I I F F F F I
+0.5 [(0.5, 2), (0.5, 2)] 29 29 30.0 0 None 18.14 MM FF FF FF II II II FF FF FF II II II FF FF FF II II II FF FF FF II II II FF FF FF FF II
+0.5 [(0.5, 2), (0.5, 1)] 29 23 30.0 0 None 16.77 MM FF FF FF II II IF FF FF II II IF FF FF II II IF FF FF II II IF FF FF II II IF FF FF FI
+0.5 [(1, 2), (1, 2)] 24 24 50.0 14.0 (8, 'I', 1.038, 1.125) 5.71 MM FF FF FF II II II II FF FF FF -- II II -- FF FF II -- II FF II FF -- FF II -- II FF II
+0.5 [(1, 2), (1, 1)] 17 13 44.0 13.0 (7, 'I', 1.04, 1.131) 4.27 MM FF FF FI II II IF FF F- -- II II FF FF -- II -I FF -F -I -I -F IF -- II FF IF F- I- --
+0.7 [(1, 2)] 0 0 30.0 0 None 17.68 M F F F F F I I F F F F I F I F F F F I I I F F F F F F F I
+0.7 [(0.5, 2), (0.5, 2)] 29 29 30.0 0 None 17.68 MM FF FF FF FF FF II II FF FF FF FF II FF II FF FF FF FF II II II FF FF FF FF FF FF FF II
+0.7 [(0.5, 2), (0.5, 1)] 29 21 30.0 0 None 15.14 MM FF FF FF FF FI FI IF FF FF FI II FF FF FF FI II FF FF FF FI II FF FF FF FI II IF FF FF
+0.7 [(1, 2), (1, 2)] 23 23 48.0 12.0 (9, 'F', 1.176, 1.237) 4.81 MM FF FF FF II II FF FF FF II -- II FF FF FF -- -- II FF FF FF II -- II FF FF FF -- -- II
+0.7 [(1, 2), (1, 1)] 18 15 45.0 9.0 (9, 'F', 1.176, 1.237) 4.76 MM FF FF FF II II FF FF FF II -- IF -F FF -- -I -F FF FI -I -- FF FF FI -- I- -F FF F- II
+```
+
+```python
+def run(f, agents):
+    a,b=[1.5,1.2],[1.,1.]
+    h=[]; rows=[]; gross=bad=total=0; first=None
+    for t in range(30):
+        h.append(a.copy())
+        q=[0.,0.]; row=''
+        for cap,d in agents:
+            est=[x-y for x,y in zip(h[max(0,t-d)],b)]
+            k=0 if est[0]>=est[1] else 1
+            if not t:
+                row+='M'; q[0]+=cap/2; q[1]+=cap/2
+            elif est[k]>0:
+                row+='FI'[k]; q[k]+=cap
+            else: row+='-'
+        rows.append(row)
+        for i,n in enumerate((f,1-f)):
+            gap=a[i]-b[i]
+            gross+=q[i]*gap
+            total+=q[i]
+            if gap<=0 and q[i]:
+                bad+=q[i]
+                if first is None: first=(t+1,'FI'[i],round(a[i],3),round(b[i],3))
+            z=4*22/365*(n-q[i])/(2+n+q[i]+1e-12)
+            a[i]*=1+z; b[i]*=1-z
+    both=[r for r in rows[1:] if len(r)==2 and '-' not in r]
+    print(f,agents,len(both),sum(x==y for x,y in both),total,bad,first,round(gross,2),' '.join(rows))
+for f in (.5,.7):
+    for agents in [[(1,2)],[(.5,2),(.5,2)],[(.5,2),(.5,1)],[(1,2),(1,2)],[(1,2),(1,1)]]: run(f,agents)
+```

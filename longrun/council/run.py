@@ -1,4 +1,6 @@
-"""Run from longrun with OPENBLAS_NUM_THREADS=1 python council/run.py MODE."""
+"""Run from longrun with OPENBLAS_NUM_THREADS=1 python council/run.py MODE.
+Use vote_pop, threat_pop or security_pop for prewar population losses.
+Unsuffixed names preserve the archived force-based experiments."""
 from pathlib import Path
 import sys,inspect
 import numpy as np,pandas as pd
@@ -7,6 +9,8 @@ import civitas_faction_revision as m
 mode=sys.argv[1]
 out=Path('council')/mode
 out.mkdir(exist_ok=True)
+pop_loss=mode.endswith('_pop')
+if pop_loss: mode=mode[:-4]
 def save(data):
     for name,df in zip(['annual','tiles','battles','diplomacy'],data):
         df.to_csv(out/(name+'.csv'),index=False)
@@ -78,7 +82,7 @@ def forecast(o,h,x,z,r,groups,plan):
             oo[o==b if j==b else np.arange(m.n)==j]=r
             hh.prune(oo)
     return oo,hh,xx,zz,loss
-def decide(o,h,x,z,r,y,used,direct=False):
+def decide(o,h,x,z,r,y,used,direct=False,population=None):
     if r not in o or r in used:return None
     children=sorted(a for a,b in h.parent.items() if b==r)
     group={r:{r}}
@@ -91,13 +95,15 @@ def decide(o,h,x,z,r,y,used,direct=False):
     if len(group)==1:return options[0],members
     masks=np.array([np.isin(o,list(v)) for v in group.values()])
     w=masks@x
+    # Use actual population at this decision, including prior casualties this year.
+    denominator=w if population is None else masks@population
     def utility(a,c):
         oo,hh,xx,zz,loss=forecast(o,h,x,z,a,group,c)
         neww=np.array([xx[np.isin(oo,list(v))].sum() for v in group.values()])
         # Credit newly submitted tree to the proposer.
         if c[-2]/c[-1]>=1.3:
             neww[list(group).index(a)]+=xx[roots(o,h)==h.root(c[1])].sum()
-        return (neww/neww.sum()-w/w.sum())/np.maximum(w/w.sum(),1e-9)-(masks@loss)/np.maximum(w,1e-9)-danger(oo,hh,xx,zz,r,group)
+        return (neww/neww.sum()-w/w.sum())/np.maximum(w/w.sum(),1e-9)-(masks@loss)/np.maximum(denominator,1e-9)-danger(oo,hh,xx,zz,r,group)
     u=np.array([utility(r,c) for c in options])
     fallback=-danger(o,h,x,z,r,group)
     # each branch forecasts its nearest own action, not simultaneous outcomes
@@ -119,12 +125,12 @@ def decide(o,h,x,z,r,y,used,direct=False):
     log.append(dict(year=y,leader=r+1,target=options[k][0]+1,branches=len(group),options=len(options),yes=yes,no=no,abstain=w.sum()-yes-no,passed=passed))
     return (options[k],members) if passed else None
 
-def meetings(o,h,x,z,y,used):
+def meetings(o,h,x,z,y,used,P):
     # Fix the agenda tree once a year; no second action after a change of allegiance.
     start=dict(h.parent)
     def process(a,direct=False):
         if a not in o or a in used:return
-        ans=decide(o,h,x,z,a,y,used,direct)
+        ans=decide(o,h,x,z,a,y,used,direct,P if pop_loss else None)
         if ans:
             plan,members=ans
             assert not (used&members)
@@ -139,7 +145,7 @@ def meetings(o,h,x,z,y,used):
         yield from process(r)
 
 source=inspect.getsource(m.run)
-source=source[:source.index('  while True:')]+'''  for a,choice in meetings(owner,hierarchy,base,extra,y,used):
+source=source[:source.index('  while True:')]+'''  for a,choice in meetings(owner,hierarchy,base,extra,y,used,P):
    cap=a
 '''+source[source.index('   j,b,ad,bd,anchor'): ]
 m.meetings=meetings

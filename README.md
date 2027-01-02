@@ -11,6 +11,7 @@
 3. [次期開発と保留課題](docs/03-roadmap.md)
 4. [実験・再現方法の索引](docs/04-experiments.md)
 5. [政治・外交モデル7系統の統合研究記録（第1期）](docs/05-politics-diplomacy-checkpoint.md)
+6. [市場・商人人口・連続輸送モデル統合研究記録](docs/06-market-pipeline-checkpoint.md)
 
 ## 収録物
 
@@ -25,6 +26,8 @@
 | market7_net/ | 国内需要優先、余剰・不足のみ取引、初期資金の対照実験 |
 
 最新の政治実験は `longrun/council/` の合議・再帰政府・内部抗争・調停・第三国外交・集団独立・吸収感度比較。仕様・結果・採用状況・残課題は [第1期統合研究記録](docs/05-politics-diplomacy-checkpoint.md) を参照（旧 `longrun/faction_revision` と `longrun/faction_sweep` は比較対照）。経済実験とはまだ統合されていない。
+
+市場研究は旧 `market7_net/` の固定人口実験と旧離散行商の設計を維持したうえで、[最新の連続パイプライン構想](docs/06-market-pipeline-checkpoint.md) へ移行する。連続輸送・商人人口・自由隣接市場網は未実装。
 
 ## 開発ルール
 
